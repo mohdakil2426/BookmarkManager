@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="A powerful, visual bookmark manager. Import, organize, search, and export your browser bookmarks with ease.">
+<title>Bookmark Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ==================== RESET & BASE ==================== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── shadcn/ui Zinc Dark (default) ── */
+:root, html[data-theme="dark"] {
+  --background: hsl(240 10% 3.9%);
+  --foreground: hsl(0 0% 98%);
+  --card: hsl(240 10% 3.9%);
+  --card-foreground: hsl(0 0% 98%);
+  --popover: hsl(240 10% 3.9%);
+  --popover-foreground: hsl(0 0% 98%);
+  --primary: hsl(0 0% 98%);
+  --primary-foreground: hsl(240 5.9% 10%);
+  --secondary: hsl(240 3.7% 15.9%);
+  --secondary-foreground: hsl(0 0% 98%);
+  --muted: hsl(240 3.7% 15.9%);
+  --muted-foreground: hsl(240 5% 64.9%);
+  --accent: hsl(240 3.7% 15.9%);
+  --accent-foreground: hsl(0 0% 98%);
+  --destructive: hsl(0 62.8% 30.6%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --border: hsl(240 3.7% 15.9%);
+  --input: hsl(240 3.7% 15.9%);
+  --ring: hsl(240 4.9% 83.9%);
+  /* Extra semantic tokens mapped from shadcn */
+  --bg-primary: hsl(240 10% 3.9%);
+  --bg-secondary: hsl(240 10% 6%);
+  --bg-card: hsl(240 6% 8%);
+  --bg-glass: hsl(240 3.7% 15.9% / 0.5);
+  --bg-glass-hover: hsl(240 3.7% 15.9% / 0.8);
+  --bg-sidebar: hsl(240 10% 5.5%);
+  --border-color: hsl(240 3.7% 15.9%);
+  --border-hover: hsl(240 5% 26%);
+  --text-primary: hsl(0 0% 98%);
+  --text-secondary: hsl(240 5% 64.9%);
+  --text-muted: hsl(240 3.8% 46.1%);
+  --accent-brand: hsl(240 4.9% 83.9%);
+  --danger: hsl(0 62.8% 30.6%);
+  --success: hsl(142 71% 45%);
+  --warning: hsl(48 96% 53%);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.3);
+  --shadow-md: 0 4px 16px hsl(0 0% 0% / 0.4);
+  --shadow-lg: 0 8px 32px hsl(0 0% 0% / 0.5);
+  --transition: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --sidebar-width: 280px;
+  --header-height: 52px;
+}
+
+/* ── shadcn/ui Light ── */
+html[data-theme="light"] {
+  --background: hsl(0 0% 100%);
+  --foreground: hsl(240 10% 3.9%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(240 10% 3.9%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(240 10% 3.9%);
+  --primary: hsl(240 5.9% 10%);
+  --primary-foreground: hsl(0 0% 98%);
+  --secondary: hsl(240 4.8% 95.9%);
+  --secondary-foreground: hsl(240 5.9% 10%);
+  --muted: hsl(240 4.8% 95.9%);
+  --muted-foreground: hsl(240 3.8% 46.1%);
+  --accent: hsl(240 4.8% 95.9%);
+  --accent-foreground: hsl(240 5.9% 10%);
+  --destructive: hsl(0 84.2% 60.2%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --border: hsl(240 5.9% 90%);
+  --input: hsl(240 5.9% 90%);
+  --ring: hsl(240 5.9% 10%);
+  --bg-primary: hsl(0 0% 100%);
+  --bg-secondary: hsl(0 0% 100%);
+  --bg-card: hsl(0 0% 99%);
+  --bg-glass: hsl(240 4.8% 95.9% / 0.7);
+  --bg-glass-hover: hsl(240 4.8% 95.9%);
+  --bg-sidebar: hsl(240 5% 97%);
+  --border-color: hsl(240 5.9% 90%);
+  --border-hover: hsl(240 5% 80%);
+  --text-primary: hsl(240 10% 3.9%);
+  --text-secondary: hsl(240 3.8% 46.1%);
+  --text-muted: hsl(240 5% 64.9%);
+  --accent-brand: hsl(240 5.9% 10%);
+  --danger: hsl(0 84.2% 60.2%);
+  --success: hsl(142 71% 45%);
+  --warning: hsl(48 96% 53%);
+  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.06);
+  --shadow-md: 0 4px 16px hsl(0 0% 0% / 0.08);
+  --shadow-lg: 0 8px 32px hsl(0 0% 0% / 0.1);
+}
+
+html { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg-primary); color: var(--text-primary); }
+body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; font-size: 13px; }
+input { font-family: inherit; color: inherit; }
+a { color: var(--accent-brand); text-decoration: none; }
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: hsl(240 3.7% 15.9% / 0.6); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(240 3.7% 15.9%); }
+html[data-theme="light"] ::-webkit-scrollbar-thumb { background: hsl(240 5% 80%); }
+
+/* ==================== HEADER ==================== */
+.header {
+  height: var(--header-height); background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color); display: flex;
+  align-items: center; padding: 0 14px; gap: 10px; flex-shrink: 0; z-index: 100;
+}
+.header-logo {
+  display: flex; align-items: center; gap: 7px;
+  font-weight: 600; font-size: 14px; white-space: nowrap; color: var(--text-primary);
+}
+.header-logo svg { flex-shrink: 0; color: var(--text-primary); }
+.search-box { flex: 1; max-width: 440px; position: relative; margin: 0 auto; }
+.search-box input {
+  width: 100%; padding: 7px 11px 7px 32px; background: var(--bg-glass);
+  border: 1px solid var(--border-color); border-radius: var(--radius-md);
+  font-size: 13px; outline: none; transition: var(--transition);
+}
+.search-box input:focus { border-color: var(--ring); box-shadow: 0 0 0 2px hsl(240 4.9% 83.9% / 0.2); }
+.search-box input::placeholder { color: var(--text-muted); }
+.search-box .search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.search-box .search-shortcut {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font-size: 10px; color: var(--text-muted); background: var(--bg-glass);
+  padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border-color); pointer-events: none;
+}
+.header-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.btn {
+  padding: 6px 12px; border-radius: var(--radius-md); font-size: 12px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 5px; transition: var(--transition); white-space: nowrap;
+}
+.btn-ghost { background: var(--secondary); border: 1px solid var(--border-color); color: var(--secondary-foreground); }
+.btn-ghost:hover { background: var(--bg-glass-hover); border-color: var(--border-hover); }
+.btn-primary { background: var(--primary); color: var(--primary-foreground); border: 1px solid transparent; }
+.btn-primary:hover { opacity: 0.9; }
+.btn-danger { background: var(--destructive); color: var(--destructive-foreground); }
+.btn-danger:hover { opacity: 0.85; }
+.btn-icon { padding: 6px; border-radius: var(--radius-md); background: var(--secondary); border: 1px solid var(--border-color); }
+.btn-icon:hover { background: var(--bg-glass-hover); }
+
+/* ==================== LAYOUT ==================== */
+.app-layout { display: flex; flex: 1; overflow: hidden; }
+
+/* ==================== SIDEBAR ==================== */
+.sidebar {
+  width: var(--sidebar-width); background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-color); display: flex; flex-direction: column;
+  flex-shrink: 0; transition: width 0.2s ease; overflow: hidden;
+}
+.sidebar.collapsed { width: 0; border-right: none; }
+.sidebar-header {
+  padding: 10px 12px; border-bottom: 1px solid var(--border-color);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.sidebar-header h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); }
+.sidebar-actions { display: flex; gap: 2px; }
+.sidebar-actions button { padding: 4px; border-radius: 4px; color: var(--text-muted); }
+.sidebar-actions button:hover { background: var(--bg-glass-hover); color: var(--text-primary); }
+.tree-container { flex: 1; overflow-y: auto; padding: 6px; }
+
+/* Tree items */
+.tree-item {
+  display: flex; align-items: center; gap: 3px; padding: 4px 8px; height: 30px;
+  border-radius: var(--radius-sm); cursor: pointer; font-size: 13px;
+  transition: background 0.1s; user-select: none; white-space: nowrap;
+}
+.tree-item:hover { background: var(--accent); }
+.tree-item.active { background: var(--accent); font-weight: 500; }
+.tree-item .folder-icon { flex-shrink: 0; font-size: 13px; }
+.tree-item .chevron-btn {
+  flex-shrink: 0; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;
+  border-radius: 3px; transition: background 0.1s; color: var(--text-muted);
+}
+.tree-item .chevron-btn:hover { background: var(--bg-glass-hover); color: var(--text-primary); }
+.tree-item .chevron-btn svg { transition: transform 0.15s ease; }
+.tree-item .chevron-btn.open svg { transform: rotate(90deg); }
+.tree-item .folder-name { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.tree-item .count {
+  font-size: 10px; color: var(--text-muted); background: var(--bg-glass);
+  padding: 0px 5px; border-radius: 8px; flex-shrink: 0; line-height: 16px;
+}
+.tree-children { padding-left: 12px; overflow: hidden; }
+.tree-children.collapsed { display: none; }
+.tree-item.drop-target { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--radius-sm); }
+.tree-spacer { width: 18px; flex-shrink: 0; }
+
+/* ==================== MAIN CONTENT ==================== */
+.main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.stats-bar {
+  padding: 7px 16px; border-bottom: 1px solid var(--border-color);
+  display: flex; align-items: center; gap: 14px; flex-shrink: 0;
+  font-size: 12px; color: var(--text-secondary); flex-wrap: wrap;
+}
+.stat-item { display: flex; align-items: center; gap: 4px; }
+.stat-value { font-weight: 600; color: var(--text-primary); }
+.stat-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+.toolbar {
+  padding: 7px 16px; border-bottom: 1px solid var(--border-color);
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap;
+}
+.toolbar-left { display: flex; align-items: center; gap: 6px; }
+.toolbar-right { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.toolbar select {
+  padding: 5px 8px; background: var(--secondary); border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm); font-size: 12px; color: var(--text-primary); outline: none; cursor: pointer;
+}
+.toolbar select option { background: var(--bg-secondary); }
+.view-toggle { display: flex; border: 1px solid var(--border-color); border-radius: var(--radius-sm); overflow: hidden; }
+.view-toggle button { padding: 4px 9px; font-size: 12px; border-right: 1px solid var(--border-color); }
+.view-toggle button:last-child { border-right: none; }
+.view-toggle button.active { background: var(--accent); color: var(--accent-foreground); }
+.bulk-bar {
+  display: none; padding: 7px 16px; background: var(--accent);
+  border-bottom: 1px solid var(--border-color);
+  align-items: center; gap: 8px; font-size: 13px; flex-shrink: 0;
+}
+.bulk-bar.visible { display: flex; }
+.bulk-bar .bulk-count { font-weight: 600; }
+
+/* ==================== BOOKMARK GRID ==================== */
+.content-area { flex: 1; overflow-y: auto; padding: 14px; }
+.bookmark-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px;
+}
+.bookmark-card {
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); padding: 12px; transition: var(--transition);
+  cursor: pointer; position: relative; display: flex; flex-direction: column; gap: 6px;
+}
+.bookmark-card:hover { border-color: var(--border-hover); box-shadow: var(--shadow-sm); }
+.bookmark-card.selected { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
+.bookmark-card .card-header { display: flex; align-items: flex-start; gap: 8px; }
+.bookmark-card .card-checkbox {
+  flex-shrink: 0; width: 15px; height: 15px; cursor: pointer; margin-top: 2px;
+  accent-color: var(--primary);
+}
+.bookmark-card .card-favicon {
+  width: 18px; height: 18px; flex-shrink: 0; border-radius: 3px;
+  background: var(--bg-glass); display: flex; align-items: center; justify-content: center;
+  font-size: 11px; overflow: hidden; margin-top: 1px;
+}
+.bookmark-card .card-favicon img { width: 16px; height: 16px; }
+.bookmark-card .card-info { flex: 1; min-width: 0; }
+.bookmark-card .card-title {
+  font-size: 13px; font-weight: 500; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; word-break: break-word;
+}
+.bookmark-card .card-url {
+  font-size: 11px; color: var(--text-muted); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; margin-top: 1px;
+}
+.bookmark-card .card-meta { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--text-muted); }
+.bookmark-card .card-folder-tag {
+  padding: 1px 6px; background: var(--bg-glass); border-radius: 8px;
+  font-size: 10px; color: var(--text-secondary); max-width: 150px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bookmark-card .card-actions { opacity: 0; transition: var(--transition); display: flex; gap: 1px; margin-left: auto; }
+.bookmark-card:hover .card-actions { opacity: 1; }
+.bookmark-card .card-actions button { padding: 3px; border-radius: 4px; font-size: 12px; color: var(--text-muted); }
+.bookmark-card .card-actions button:hover { background: var(--bg-glass-hover); color: var(--text-primary); }
+
+/* List view */
+.bookmark-list .bookmark-card { flex-direction: row; align-items: center; padding: 8px 12px; gap: 10px; }
+.bookmark-list .bookmark-card .card-header { flex: 1; min-width: 0; }
+.bookmark-list .bookmark-card .card-actions { opacity: 1; }
+.bookmark-list .bookmark-card .card-info { display: flex; align-items: center; gap: 10px; }
+.bookmark-list .bookmark-card .card-title { -webkit-line-clamp: 1; }
+.bookmark-list .bookmark-card .card-url { margin-top: 0; }
+
+.bookmark-card.dragging { opacity: 0.4; transform: scale(0.97); }
+
+/* ==================== EMPTY / DROP ZONE ==================== */
+.drop-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 400px; gap: 14px; text-align: center; padding: 40px;
+}
+.drop-zone-icon { font-size: 56px; opacity: 0.2; }
+.drop-zone h2 { font-size: 18px; font-weight: 600; }
+.drop-zone p { font-size: 13px; color: var(--text-secondary); max-width: 380px; line-height: 1.6; }
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+.empty-state svg { opacity: 0.2; margin-bottom: 10px; }
+.empty-state p { font-size: 13px; }
+
+/* ==================== MODAL ==================== */
+.modal-overlay {
+  position: fixed; inset: 0; background: hsl(0 0% 0% / 0.5); z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.15s;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--bg-secondary); border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg); padding: 22px; min-width: 360px; max-width: 480px;
+  box-shadow: var(--shadow-lg); transform: scale(0.96); transition: transform 0.15s;
+  max-height: 80vh; overflow-y: auto;
+}
+.modal-overlay.open .modal { transform: scale(1); }
+.modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+.modal-input {
+  width: 100%; padding: 8px 10px; background: var(--bg-glass);
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  font-size: 13px; outline: none; margin-bottom: 10px;
+}
+.modal-input:focus { border-color: var(--ring); }
+.modal-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 14px; }
+.modal label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 3px; }
+.modal .folder-select-list { max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-sm); margin-bottom: 10px; }
+.modal .folder-option { padding: 7px 10px; cursor: pointer; font-size: 13px; transition: var(--transition); }
+.modal .folder-option:hover { background: var(--bg-glass-hover); }
+.modal .folder-option.selected { background: var(--accent); }
+
+.dup-group { border: 1px solid var(--border-color); border-radius: var(--radius-sm); margin-bottom: 6px; overflow: hidden; }
+.dup-group-header { padding: 7px 10px; font-size: 12px; font-weight: 600; background: var(--bg-glass); color: var(--text-secondary); }
+.dup-item { padding: 6px 10px; font-size: 12px; display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--border-color); }
+.dup-item .dup-path { color: var(--text-muted); font-size: 11px; }
+
+.ctx-menu {
+  position: fixed; background: var(--popover); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); padding: 4px; min-width: 170px;
+  box-shadow: var(--shadow-lg); z-index: 1100; display: none;
+}
+.ctx-menu.open { display: block; }
+.ctx-item {
+  padding: 6px 10px; font-size: 12px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; gap: 7px; cursor: pointer; transition: var(--transition);
+}
+.ctx-item:hover { background: var(--accent); }
+.ctx-separator { height: 1px; background: var(--border-color); margin: 3px 0; }
+.ctx-item.danger { color: var(--destructive); }
+html[data-theme="light"] .ctx-item.danger { color: hsl(0 84.2% 60.2%); }
+
+.toast-container { position: fixed; bottom: 16px; right: 16px; z-index: 2000; display: flex; flex-direction: column; gap: 6px; }
+.toast {
+  padding: 9px 14px; background: var(--popover); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); font-size: 13px; box-shadow: var(--shadow-md);
+  display: flex; align-items: center; gap: 6px; animation: slideIn 0.25s ease; max-width: 340px;
+}
+.toast.success { border-left: 3px solid var(--success); }
+.toast.error { border-left: 3px solid var(--destructive); }
+.toast.info { border-left: 3px solid var(--ring); }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+@media (max-width: 768px) {
+  .sidebar { position: fixed; left: 0; top: var(--header-height); bottom: 0; z-index: 90; width: 280px; transform: translateX(-100%); transition: transform 0.2s ease; }
+  .sidebar.mobile-open { transform: translateX(0); }
+  .sidebar.collapsed { transform: translateX(-100%); }
+  .bookmark-grid { grid-template-columns: 1fr; }
+  .header-logo span { display: none; }
+  .search-box .search-shortcut { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <button class="btn-icon" id="toggleSidebar" title="Toggle sidebar">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+  </button>
+  <div class="header-logo">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+    <span>Bookmark Manager</span>
+  </div>
+  <div class="search-box">
+    <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="text" id="searchInput" placeholder="Search bookmarks..." />
+    <span class="search-shortcut">Ctrl+K</span>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost" id="importBtn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      Import
+    </button>
+    <button class="btn btn-ghost" id="exportBtn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      Export
+    </button>
+    <button class="btn btn-ghost" id="dupeBtn">Dupes</button>
+    <button class="btn-icon" id="themeToggle" title="Toggle theme">🌙</button>
+  </div>
+  <input type="file" id="fileInput" accept=".html,.htm" style="display:none">
+</header>
+
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h3>Folders</h3>
+      <div class="sidebar-actions">
+        <button id="newFolderBtn" title="New folder"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="expandAllBtn" title="Expand all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7l5 5 5-5M7 13l5 5 5-5"/></svg></button>
+        <button id="collapseAllBtn" title="Collapse all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17l5-5 5 5M7 11l5-5 5 5"/></svg></button>
+      </div>
+    </div>
+    <div class="tree-container" id="treeContainer"></div>
+  </aside>
+
+  <main class="main-content">
+    <div class="stats-bar" id="statsBar">
+      <div class="stat-item"><div class="stat-dot" style="background:var(--ring)"></div><span class="stat-value" id="statBookmarks">0</span> bookmarks</div>
+      <div class="stat-item"><div class="stat-dot" style="background:var(--text-muted)"></div><span class="stat-value" id="statFolders">0</span> folders</div>
+      <div class="stat-item"><div class="stat-dot" style="background:var(--warning)"></div><span class="stat-value" id="statDuplicates">0</span> duplicates</div>
+      <div class="stat-item"><div class="stat-dot" style="background:var(--success)"></div><span class="stat-value" id="statDomains">0</span> domains</div>
+    </div>
+    <div class="toolbar" id="toolbar" style="display:none;">
+      <div class="toolbar-left">
+        <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="selectAllCb" style="accent-color:var(--primary);cursor:pointer;"> All
+        </label>
+        <select id="sortSelect">
+          <option value="title">Sort: Name</option>
+          <option value="dateDesc">Sort: Newest</option>
+          <option value="dateAsc">Sort: Oldest</option>
+          <option value="domain">Sort: Domain</option>
+        </select>
+      </div>
+      <div class="toolbar-right">
+        <div class="view-toggle">
+          <button class="active" data-view="grid" title="Grid view">▦</button>
+          <button data-view="list" title="List view">☰</button>
+        </div>
+      </div>
+    </div>
+    <div class="bulk-bar" id="bulkBar">
+      <span class="bulk-count" id="bulkCount">0</span> selected
+      <button class="btn btn-ghost" id="bulkMoveBtn">📁 Move</button>
+      <button class="btn btn-danger" id="bulkDeleteBtn">🗑 Delete</button>
+      <button class="btn btn-ghost" id="bulkDeselectBtn">✕ Clear</button>
+    </div>
+    <div class="content-area" id="contentArea">
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-zone-icon">📂</div>
+        <h2>Import Your Bookmarks</h2>
+        <p>Drag and drop your Chrome bookmark export file here, or click Import.</p>
+        <button class="btn btn-primary" id="dropZoneImportBtn">Choose File</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="ctx-menu" id="ctxMenu">
+  <div class="ctx-item" data-action="open">🔗 Open link</div>
+  <div class="ctx-item" data-action="copy">📋 Copy URL</div>
+  <div class="ctx-separator"></div>
+  <div class="ctx-item" data-action="move">📁 Move to...</div>
+  <div class="ctx-item" data-action="edit">✏️ Edit</div>
+  <div class="ctx-separator"></div>
+  <div class="ctx-item danger" data-action="delete">🗑 Delete</div>
+</div>
+<div class="ctx-menu" id="folderCtxMenu">
+  <div class="ctx-item" data-action="rename">✏️ Rename</div>
+  <div class="ctx-item" data-action="newSubfolder">📁 New subfolder</div>
+  <div class="ctx-separator"></div>
+  <div class="ctx-item danger" data-action="deleteFolder">🗑 Delete folder</div>
+</div>
+<div class="modal-overlay" id="modalOverlay"><div class="modal" id="modalContent"></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+/* =========================================================
+   BOOKMARK MANAGER — v2
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+let _id = 0;
+const uid = () => 'bm_' + (++_id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));
+const domainOf = url => { try { return new URL(url).hostname.replace(/^www\./,''); } catch { return ''; } };
+const dateStr = ts => { if (!ts) return ''; try { return new Date(ts * 1000).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}); } catch { return ''; } };
+
+function toast(msg, type='info') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  $('#toastContainer').appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transform='translateX(100%)'; setTimeout(()=>t.remove(),300); }, 3000);
+}
+
+// ─── Tree State ───
+// Persists which folders are expanded. Separate from bookmark data.
+const TreeState = {
+  _expanded: new Set(),
+  _storageKey: 'bm_tree_state',
+
+  load() {
+    try {
+      const raw = localStorage.getItem(this._storageKey);
+      if (raw) this._expanded = new Set(JSON.parse(raw));
+    } catch { /* ignore */ }
+  },
+  save() {
+    try { localStorage.setItem(this._storageKey, JSON.stringify([...this._expanded])); } catch { /* ignore */ }
+  },
+  isExpanded(id) { return this._expanded.has(id); },
+  toggle(id) {
+    if (this._expanded.has(id)) this._expanded.delete(id); else this._expanded.add(id);
+    this.save();
+  },
+  expand(id) { this._expanded.add(id); this.save(); },
+  collapse(id) { this._expanded.delete(id); this.save(); },
+  expandAll(ids) { ids.forEach(id => this._expanded.add(id)); this.save(); },
+  collapseAll() { this._expanded.clear(); this.save(); },
+  // On first import, expand top-level folders only
+  initDefaults(root) {
+    if (this._expanded.size > 0) return; // already have state
+    (root.children || []).forEach(c => { if (c.type === 'folder') this._expanded.add(c.id); });
+    this.save();
+  }
+};
+
+// ─── Store ───
+const Store = {
+  root: null,
+  flatBookmarks: [],
+  flatFolders: [],
+  selected: new Set(),
+  activeFolder: null,
+  searchQuery: '',
+  sortBy: 'title',
+  view: 'grid',
+  _origIcons: new Map(), // keep icons in memory, strip from localStorage
+
+  init() {
+    const saved = localStorage.getItem('bm_data');
+    if (saved) {
+      try {
+        this.root = JSON.parse(saved);
+        this._index();
+        return true;
+      } catch { /* fall through */ }
+    }
+    return false;
+  },
+
+  save() {
+    try {
+      // Strip base64 icons before saving to avoid blowing localStorage (5MB limit)
+      const strip = node => {
+        const copy = { ...node };
+        if (copy.icon && copy.icon.startsWith('data:')) {
+          this._origIcons.set(copy.id, copy.icon);
+          copy.icon = ''; // strip for storage
+        }
+        if (copy.children) copy.children = copy.children.map(strip);
+        delete copy._path; // transient field
+        return copy;
+      };
+      const stripped = strip(this.root);
+      localStorage.setItem('bm_data', JSON.stringify(stripped));
+    } catch(e) {
+      if (e.name === 'QuotaExceededError' || e.code === 22) {
+        toast('Storage full — export your bookmarks to save progress', 'error');
+      }
+    }
+  },
+
+  _index() {
+    this.flatBookmarks = [];
+    this.flatFolders = [];
+    const walk = (node, path) => {
+      if (!node) return;
+      node._path = path;
+      if (node.type === 'folder') {
+        this.flatFolders.push(node);
+        (node.children || []).forEach(c => walk(c, path ? path + ' / ' + node.name : node.name));
+      } else {
+        // Restore icon from memory cache if it was stripped
+        if (!node.icon && this._origIcons.has(node.id)) {
+          node.icon = this._origIcons.get(node.id);
+        }
+        this.flatBookmarks.push(node);
+      }
+    };
+    if (this.root) {
+      this.root._path = '';
+      this.flatFolders.push(this.root);
+      (this.root.children || []).forEach(c => walk(c, ''));
+    }
+  },
+
+  findFolder(id) { return this.flatFolders.find(f => f.id === id); },
+  findBookmark(id) { return this.flatBookmarks.find(b => b.id === id); },
+  findParent(childId) {
+    const walk = node => {
+      if (!node.children) return null;
+      for (const c of node.children) {
+        if (c.id === childId) return node;
+        if (c.type === 'folder') { const r = walk(c); if (r) return r; }
+      }
+      return null;
+    };
+    return this.root ? walk(this.root) : null;
+  },
+
+  removeNode(id) {
+    const parent = this.findParent(id);
+    if (parent) {
+      parent.children = parent.children.filter(c => c.id !== id);
+      this._index();
+      this.save();
+    }
+  },
+
+  moveNodes(ids, targetFolderId) {
+    const target = this.findFolder(targetFolderId);
+    if (!target) return;
+    // Prevent moving a folder into itself or its descendant
+    const isDescendant = (folderId, ancestorId) => {
+      let node = this.findFolder(folderId);
+      while (node) {
+        if (node.id === ancestorId) return true;
+        node = this.findParent(node.id);
+        if (node) node = this.findFolder(node.id); else break;
+      }
+      return false;
+    };
+    const nodes = [];
+    ids.forEach(id => {
+      if (id === targetFolderId) return;
+      const item = this.findBookmark(id) || this.findFolder(id);
+      if (!item) return;
+      if (item.type === 'folder' && isDescendant(targetFolderId, id)) return; // can't move into own subtree
+      const parent = this.findParent(id);
+      if (parent) {
+        parent.children = parent.children.filter(c => c.id !== id);
+        nodes.push(item);
+      }
+    });
+    target.children = target.children || [];
+    target.children.push(...nodes);
+    this._index();
+    this.save();
+  },
+
+  getDuplicates() {
+    const map = {};
+    this.flatBookmarks.forEach(b => {
+      if (!b.url) return;
+      const key = b.url.replace(/\/$/,'').toLowerCase();
+      (map[key] = map[key] || []).push(b);
+    });
+    return Object.entries(map).filter(([, v]) => v.length > 1);
+  },
+
+  getBookmarksInFolder(folderId) {
+    if (!folderId || folderId === this.root?.id) return [...this.flatBookmarks];
+    const folder = this.findFolder(folderId);
+    if (!folder) return [];
+    const result = [];
+    const walk = node => {
+      if (!node) return;
+      if (node.type === 'bookmark') result.push(node);
+      else if (node.children) node.children.forEach(walk);
+    };
+    (folder.children || []).forEach(walk);
+    return result;
+  },
+
+  getFilteredBookmarks() {
+    let bms = this.getBookmarksInFolder(this.activeFolder);
+    if (this.searchQuery) {
+      const q = this.searchQuery.toLowerCase();
+      bms = bms.filter(b =>
+        (b.title || '').toLowerCase().includes(q) ||
+        (b.url || '').toLowerCase().includes(q) ||
+        (b._path || '').toLowerCase().includes(q)
+      );
+    }
+    const s = this.sortBy;
+    bms.sort((a, b) => {
+      if (s === 'title') return (a.title||'').localeCompare(b.title||'');
+      if (s === 'dateDesc') return (b.addDate||0) - (a.addDate||0);
+      if (s === 'dateAsc') return (a.addDate||0) - (b.addDate||0);
+      if (s === 'domain') return domainOf(a.url).localeCompare(domainOf(b.url));
+      return 0;
+    });
+    return bms;
+  }
+};
+
+// ─── Parser ───
+function parseBookmarkHTML(html) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, 'text/html');
+  const rootDL = doc.querySelector('DL');
+  if (!rootDL) throw new Error('Invalid bookmark file — no DL element found');
+
+  function parseDL(dl, name) {
+    const folder = { id: uid(), type: 'folder', name: name || 'Bookmarks', children: [] };
+    const items = dl.children;
+    for (let i = 0; i < items.length; i++) {
+      const el = items[i];
+      if (el.tagName !== 'DT') continue;
+      const h3 = el.querySelector(':scope > H3');
+      const a = el.querySelector(':scope > A');
+      if (h3) {
+        const subFolder = { id: uid(), type: 'folder', name: h3.textContent.trim() || 'Untitled Folder', children: [] };
+        const innerDL = findInnerDL(el, i, items);
+        if (innerDL) {
+          const parsed = parseDL(innerDL, subFolder.name);
+          subFolder.children = parsed.children;
+        }
+        folder.children.push(subFolder);
+      } else if (a) {
+        const href = a.getAttribute('HREF') || '';
+        if (!href) continue; // skip bookmarks with no URL
+        folder.children.push({
+          id: uid(), type: 'bookmark',
+          title: a.textContent.trim() || href || 'Untitled',
+          url: href,
+          icon: a.getAttribute('ICON') || '',
+          addDate: parseInt(a.getAttribute('ADD_DATE')) || 0
+        });
+      }
+    }
+    return folder;
+  }
+
+  function findInnerDL(dt, index, siblings) {
+    const inner = dt.querySelector(':scope > DL');
+    if (inner) return inner;
+    for (let j = index + 1; j < siblings.length; j++) {
+      if (siblings[j].tagName === 'DL') return siblings[j];
+      if (siblings[j].tagName === 'DT') break;
+    }
+    return null;
+  }
+
+  return parseDL(rootDL, 'Bookmarks');
+}
+
+// ─── Exporter ───
+function exportToHTML(root) {
+  let html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<!-- This is an automatically generated file. It will be read and overwritten. DO NOT EDIT! -->
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
+<TITLE>Bookmarks</TITLE>
+<H1>Bookmarks</H1>
+<DL><p>\n`;
+  function writeNode(node, indent) {
+    const pad = '    '.repeat(indent);
+    if (node.type === 'folder') {
+      html += `${pad}<DT><H3 ADD_DATE="0" LAST_MODIFIED="0">${esc(node.name)}</H3>\n${pad}<DL><p>\n`;
+      (node.children || []).forEach(c => writeNode(c, indent + 1));
+      html += `${pad}</DL><p>\n`;
+    } else {
+      html += `${pad}<DT><A HREF="${esc(node.url)}" ADD_DATE="${node.addDate||0}"${node.icon ? ` ICON="${node.icon}"` : ''}>${esc(node.title)}</A>\n`;
+    }
+  }
+  (root.children || []).forEach(c => writeNode(c, 1));
+  html += `</DL><p>\n`;
+  return html;
+}
+
+// ─── Tree View (stateful — doesn't re-render on folder click) ───
+function renderTree() {
+  const container = $('#treeContainer');
+  container.innerHTML = '';
+  if (!Store.root) return;
+
+  // "All Bookmarks" item
+  const allItem = makeTreeRow({
+    id: '__all__', name: 'All Bookmarks', isAll: true,
+    count: Store.flatBookmarks.length, hasChildren: false
+  });
+  container.appendChild(allItem);
+
+  // Render folders
+  function renderFolder(folder, depth) {
+    const subFolders = (folder.children || []).filter(c => c.type === 'folder');
+    const bmCount = countBookmarks(folder);
+    const isExp = TreeState.isExpanded(folder.id);
+
+    const row = makeTreeRow({
+      id: folder.id, name: folder.name, count: bmCount,
+      hasChildren: subFolders.length > 0, expanded: isExp, depth
+    });
+
+    const wrapper = document.createElement('div');
+    wrapper.appendChild(row);
+
+    if (subFolders.length > 0) {
+      const childContainer = document.createElement('div');
+      childContainer.className = 'tree-children' + (isExp ? '' : ' collapsed');
+      childContainer.dataset.parentId = folder.id;
+      subFolders.forEach(sf => childContainer.appendChild(renderFolder(sf, depth + 1)));
+      wrapper.appendChild(childContainer);
+    }
+    return wrapper;
+  }
+
+  (Store.root.children || []).filter(c => c.type === 'folder').forEach(f => {
+    container.appendChild(renderFolder(f, 0));
+  });
+
+  updateTreeActiveState();
+}
+
+function makeTreeRow({ id, name, count, hasChildren, expanded, isAll, depth }) {
+  const item = document.createElement('div');
+  item.className = 'tree-item';
+  item.dataset.id = id;
+  if (depth !== undefined) item.style.paddingLeft = (8 + (depth || 0) * 8) + 'px';
+
+  if (hasChildren) {
+    const chev = document.createElement('button');
+    chev.className = 'chevron-btn' + (expanded ? ' open' : '');
+    chev.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>';
+    chev.addEventListener('click', e => {
+      e.stopPropagation();
+      TreeState.toggle(id);
+      chev.classList.toggle('open');
+      const childDiv = item.parentElement.querySelector(`.tree-children[data-parent-id="${id}"]`);
+      if (childDiv) childDiv.classList.toggle('collapsed');
+    });
+    item.appendChild(chev);
+  } else {
+    const sp = document.createElement('span');
+    sp.className = 'tree-spacer';
+    item.appendChild(sp);
+  }
+
+  const icon = document.createElement('span');
+  icon.className = 'folder-icon';
+  icon.textContent = isAll ? '📚' : '📁';
+  item.appendChild(icon);
+
+  const nameEl = document.createElement('span');
+  nameEl.className = 'folder-name';
+  nameEl.textContent = name;
+  item.appendChild(nameEl);
+
+  if (count > 0 || isAll) {
+    const cnt = document.createElement('span');
+    cnt.className = 'count';
+    cnt.textContent = count;
+    item.appendChild(cnt);
+  }
+
+  // Click → set active folder (only update classes, don't re-render tree)
+  item.addEventListener('click', e => {
+    e.stopPropagation();
+    Store.activeFolder = isAll ? null : id;
+    Store.selected.clear();
+    updateTreeActiveState();
+    renderContent();
+    updateBulkBar();
+  });
+
+  // Right-click (folders only, not "All")
+  if (!isAll) {
+    item.addEventListener('contextmenu', e => {
+      e.preventDefault(); e.stopPropagation();
+      showFolderCtx(e, Store.findFolder(id));
+    });
+  }
+
+  // Drop target
+  const dropTargetId = isAll ? Store.root?.id : id;
+  item.addEventListener('dragover', e => { e.preventDefault(); item.classList.add('drop-target'); });
+  item.addEventListener('dragleave', () => item.classList.remove('drop-target'));
+  item.addEventListener('drop', e => {
+    e.preventDefault(); item.classList.remove('drop-target');
+    try {
+      const ids = JSON.parse(e.dataTransfer.getData('text/plain') || '[]');
+      if (ids.length && dropTargetId) {
+        Store.moveNodes(ids, dropTargetId);
+        Store.selected.clear();
+        renderTree(); renderContent(); updateBulkBar();
+        toast(`Moved ${ids.length} item(s)`, 'success');
+      }
+    } catch { /* ignore non-JSON drops */ }
+  });
+
+  return item;
+}
+
+function updateTreeActiveState() {
+  $$('#treeContainer .tree-item').forEach(el => {
+    const id = el.dataset.id;
+    const isActive = (!Store.activeFolder && id === '__all__') || (Store.activeFolder === id);
+    el.classList.toggle('active', isActive);
+  });
+}
+
+function countBookmarks(folder) {
+  let c = 0;
+  (folder.children || []).forEach(ch => {
+    if (ch.type === 'bookmark') c++;
+    else if (ch.type === 'folder') c += countBookmarks(ch);
+  });
+  return c;
+}
+
+// ─── Content View ───
+function renderContent() {
+  const area = $('#contentArea');
+  if (!Store.root) {
+    area.innerHTML = '';
+    area.appendChild(createDropZone());
+    $('#toolbar').style.display = 'none';
+    return;
+  }
+  $('#toolbar').style.display = 'flex';
+  const bms = Store.getFilteredBookmarks();
+  updateStats();
+
+  if (bms.length === 0) {
+    area.innerHTML = '<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg><p>No bookmarks found</p></div>';
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = Store.view === 'list' ? 'bookmark-grid bookmark-list' : 'bookmark-grid';
+
+  bms.forEach(bm => {
+    const card = document.createElement('div');
+    card.className = 'bookmark-card' + (Store.selected.has(bm.id) ? ' selected' : '');
+    card.dataset.id = bm.id;
+    card.draggable = true;
+
+    const domain = domainOf(bm.url);
+    const faviconHTML = bm.icon
+      ? `<img src="${bm.icon}" alt="" loading="lazy" onerror="this.parentElement.textContent='🌐'">`
+      : (domain ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" alt="" loading="lazy" onerror="this.parentElement.textContent='🌐'">` : '🌐');
+
+    card.innerHTML = `
+      <div class="card-header">
+        <input type="checkbox" class="card-checkbox" ${Store.selected.has(bm.id)?'checked':''} />
+        <div class="card-favicon">${faviconHTML}</div>
+        <div class="card-info">
+          <div class="card-title">${esc(bm.title)}</div>
+          <div class="card-url">${esc(domain || bm.url)}</div>
+        </div>
+        <div class="card-actions">
+          <button title="Open" data-act="open">🔗</button>
+          <button title="Copy" data-act="copy">📋</button>
+          <button title="Delete" data-act="delete">🗑</button>
+        </div>
+      </div>
+      <div class="card-meta">
+        <span class="card-folder-tag">${esc(bm._path || '')}</span>
+        ${bm.addDate ? '<span>' + dateStr(bm.addDate) + '</span>' : ''}
+      </div>`;
+
+    card.querySelector('.card-checkbox').addEventListener('change', e => {
+      e.stopPropagation();
+      if (e.target.checked) Store.selected.add(bm.id); else Store.selected.delete(bm.id);
+      card.classList.toggle('selected', e.target.checked);
+      updateBulkBar();
+    });
+    card.addEventListener('click', e => {
+      if (e.target.closest('.card-checkbox') || e.target.closest('.card-actions')) return;
+      window.open(bm.url, '_blank');
+    });
+    card.querySelectorAll('.card-actions button').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const act = btn.dataset.act;
+        if (act === 'open') window.open(bm.url, '_blank');
+        else if (act === 'copy') { navigator.clipboard.writeText(bm.url).then(()=>toast('URL copied','success')).catch(()=>toast('Copy failed','error')); }
+        else if (act === 'delete') { Store.removeNode(bm.id); renderTree(); renderContent(); toast('Deleted','info'); }
+      });
+    });
+    card.addEventListener('contextmenu', e => { e.preventDefault(); showBookmarkCtx(e, bm); });
+    card.addEventListener('dragstart', e => {
+      card.classList.add('dragging');
+      const ids = Store.selected.size > 0 && Store.selected.has(bm.id) ? [...Store.selected] : [bm.id];
+      e.dataTransfer.setData('text/plain', JSON.stringify(ids));
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    grid.appendChild(card);
+  });
+
+  area.innerHTML = '';
+  area.appendChild(grid);
+  setupContentAreaDrop(area);
+}
+
+function createDropZone() {
+  const dz = document.createElement('div');
+  dz.className = 'drop-zone';
+  dz.innerHTML = `<div class="drop-zone-icon">📂</div><h2>Import Your Bookmarks</h2>
+    <p>Drag and drop your Chrome bookmark export file here, or click Import.</p>
+    <button class="btn btn-primary">Choose File</button>`;
+  dz.querySelector('button').addEventListener('click', () => $('#fileInput').click());
+  return dz;
+}
+
+function setupContentAreaDrop(area) {
+  area.addEventListener('dragover', e => {
+    if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); area.style.outline='2px dashed var(--ring)'; area.style.outlineOffset='-4px'; }
+  });
+  area.addEventListener('dragleave', () => { area.style.outline=''; });
+  area.addEventListener('drop', e => {
+    area.style.outline='';
+    if (e.dataTransfer.files.length > 0) { e.preventDefault(); handleFileImport(e.dataTransfer.files[0]); }
+  });
+}
+
+function updateStats() {
+  $('#statBookmarks').textContent = Store.flatBookmarks.length;
+  $('#statFolders').textContent = Store.flatFolders.length;
+  let dupeCount = 0;
+  Store.getDuplicates().forEach(([,v]) => dupeCount += v.length - 1);
+  $('#statDuplicates').textContent = dupeCount;
+  $('#statDomains').textContent = new Set(Store.flatBookmarks.map(b => domainOf(b.url)).filter(Boolean)).size;
+}
+
+function updateBulkBar() {
+  const bar = $('#bulkBar');
+  const count = Store.selected.size;
+  if (count > 0) { bar.classList.add('visible'); $('#bulkCount').textContent = count; }
+  else { bar.classList.remove('visible'); }
+  $('#selectAllCb').checked = false;
+}
+
+// ─── Context Menus ───
+let _ctxBm = null, _ctxFolder = null;
+function showBookmarkCtx(e, bm) { _ctxBm = bm; const m=$('#ctxMenu'); m.classList.add('open'); posMenu(m,e.clientX,e.clientY); }
+function showFolderCtx(e, folder) { _ctxFolder = folder; const m=$('#folderCtxMenu'); m.classList.add('open'); posMenu(m,e.clientX,e.clientY); }
+function posMenu(m,x,y) { m.style.left=Math.min(x,innerWidth-190)+'px'; m.style.top=Math.min(y,innerHeight-190)+'px'; }
+function hideMenus() { $$('.ctx-menu').forEach(m=>m.classList.remove('open')); }
+document.addEventListener('click', hideMenus);
+
+$('#ctxMenu').addEventListener('click', e => {
+  const a=e.target.closest('.ctx-item')?.dataset.action; if(!a||!_ctxBm) return; hideMenus();
+  if(a==='open') window.open(_ctxBm.url,'_blank');
+  else if(a==='copy') navigator.clipboard.writeText(_ctxBm.url).then(()=>toast('Copied','success'));
+  else if(a==='move') showMoveModal([_ctxBm.id]);
+  else if(a==='edit') showEditModal(_ctxBm);
+  else if(a==='delete') { Store.removeNode(_ctxBm.id); renderTree(); renderContent(); toast('Deleted','info'); }
+});
+
+$('#folderCtxMenu').addEventListener('click', e => {
+  const a=e.target.closest('.ctx-item')?.dataset.action; if(!a||!_ctxFolder) return; hideMenus();
+  if(a==='rename') showRenameModal(_ctxFolder);
+  else if(a==='newSubfolder') showNewFolderModal(_ctxFolder.id);
+  else if(a==='deleteFolder') {
+    if(confirm('Delete folder "'+_ctxFolder.name+'" and all contents?')) {
+      Store.removeNode(_ctxFolder.id);
+      if(Store.activeFolder===_ctxFolder.id) Store.activeFolder=null;
+      renderTree(); renderContent(); toast('Folder deleted','info');
+    }
+  }
+});
+
+// ─── Modals ───
+function openModal(html) { $('#modalContent').innerHTML=html; $('#modalOverlay').classList.add('open'); const i=$('#modalContent').querySelector('input'); if(i)setTimeout(()=>i.focus(),80); }
+function closeModal() { $('#modalOverlay').classList.remove('open'); }
+$('#modalOverlay').addEventListener('click', e => { if(e.target===$('#modalOverlay')) closeModal(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape') { closeModal(); hideMenus(); } });
+
+function showNewFolderModal(parentId) {
+  openModal(`<h3>New Folder</h3><label>Folder name</label>
+    <input class="modal-input" id="mN" placeholder="Enter folder name"/>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="mNOk">Create</button></div>`);
+  $('#mNOk').onclick = () => {
+    const n=$('#mN').value.trim(); if(!n) return;
+    const p=Store.findFolder(parentId)||Store.root;
+    p.children=p.children||[];
+    const newId = uid();
+    p.children.unshift({id:newId,type:'folder',name:n,children:[]});
+    TreeState.expand(parentId); // auto-expand parent so new folder is visible
+    Store._index(); Store.save(); renderTree(); closeModal(); toast('Folder created','success');
+  };
+  $('#mN').onkeydown = e => { if(e.key==='Enter') $('#mNOk').click(); };
+}
+
+function showRenameModal(folder) {
+  openModal(`<h3>Rename Folder</h3><label>Folder name</label>
+    <input class="modal-input" id="mR" value="${esc(folder.name)}"/>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="mROk">Save</button></div>`);
+  $('#mROk').onclick = () => {
+    const n=$('#mR').value.trim(); if(!n) return;
+    folder.name=n; Store._index(); Store.save(); renderTree(); renderContent(); closeModal(); toast('Renamed','success');
+  };
+  $('#mR').onkeydown = e => { if(e.key==='Enter') $('#mROk').click(); };
+}
+
+function showEditModal(bm) {
+  openModal(`<h3>Edit Bookmark</h3><label>Title</label><input class="modal-input" id="mET" value="${esc(bm.title)}"/>
+    <label>URL</label><input class="modal-input" id="mEU" value="${esc(bm.url)}"/>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="mEOk">Save</button></div>`);
+  $('#mEOk').onclick = () => {
+    bm.title=$('#mET').value.trim()||bm.title; bm.url=$('#mEU').value.trim()||bm.url;
+    Store._index(); Store.save(); renderContent(); closeModal(); toast('Updated','success');
+  };
+}
+
+function showMoveModal(ids) {
+  let sel=null;
+  let h=''; Store.flatFolders.forEach(f => {
+    const d=((f._path||'').match(/ \/ /g)||[]).length;
+    h+=`<div class="folder-option" data-id="${f.id}" style="padding-left:${10+d*14}px">📁 ${esc(f.name)}</div>`;
+  });
+  openModal(`<h3>Move to Folder</h3><label>Select destination</label><div class="folder-select-list" id="mFL">${h}</div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="mMOk">Move</button></div>`);
+  $('#mFL').onclick = e => {
+    const o=e.target.closest('.folder-option'); if(!o) return;
+    $$('#mFL .folder-option').forEach(x=>x.classList.remove('selected'));
+    o.classList.add('selected'); sel=o.dataset.id;
+  };
+  $('#mMOk').onclick = () => {
+    if(!sel){toast('Select a folder','error');return;}
+    Store.moveNodes(ids,sel); Store.selected.clear();
+    renderTree(); renderContent(); updateBulkBar(); closeModal();
+    toast(`Moved ${ids.length} item(s)`,'success');
+  };
+}
+
+function showDuplicatesModal() {
+  const dupes=Store.getDuplicates();
+  if(!dupes.length){toast('No duplicates found!','success');return;}
+  let h='<h3>Duplicate Bookmarks</h3><p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px">Found '+dupes.length+' URLs with duplicates.</p>';
+  dupes.forEach(([url,items])=>{
+    h+=`<div class="dup-group"><div class="dup-group-header">${esc(url.substring(0,70))}${url.length>70?'...':''} (${items.length}x)</div>`;
+    items.forEach((bm,i)=>{
+      h+=`<div class="dup-item"><span>${esc((bm.title||'').substring(0,45))}</span><span class="dup-path">${esc(bm._path||'root')}</span>
+        ${i>0?`<button class="btn btn-ghost" style="margin-left:auto;font-size:11px;padding:2px 7px" data-dup-del="${bm.id}">Remove</button>`
+        :'<span style="margin-left:auto;font-size:10px;color:var(--success)">Keep</span>'}</div>`;
+    });
+    h+='</div>';
+  });
+  h+=`<div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Close</button><button class="btn btn-danger" id="mRAD">Remove all duplicates</button></div>`;
+  openModal(h);
+  $('#modalContent').onclick = e => { const id=e.target.dataset.dupDel; if(id){Store.removeNode(id);renderTree();renderContent();showDuplicatesModal();} };
+  $('#mRAD')?.addEventListener('click',()=>{
+    let rm=0; Store.getDuplicates().forEach(([,items])=>{ for(let i=1;i<items.length;i++){Store.removeNode(items[i].id);rm++;} });
+    renderTree(); renderContent(); closeModal(); toast(`Removed ${rm} duplicate(s)`,'success');
+  });
+}
+
+// ─── File Import/Export ───
+function handleFileImport(file) {
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload = e => {
+    try {
+      Store._origIcons.clear();
+      Store.root=parseBookmarkHTML(e.target.result);
+      Store._index();
+      Store.save();
+      Store.activeFolder=null;
+      Store.selected.clear();
+      TreeState._expanded.clear();
+      TreeState.initDefaults(Store.root);
+      renderTree(); renderContent();
+      toast(`Imported ${Store.flatBookmarks.length} bookmarks in ${Store.flatFolders.length} folders`,'success');
+    } catch(err) { toast('Error: '+err.message,'error'); }
+  };
+  reader.readAsText(file);
+}
+
+function handleExport() {
+  if(!Store.root){toast('Nothing to export','error');return;}
+  const html=exportToHTML(Store.root);
+  const blob=new Blob([html],{type:'text/html'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='bookmarks_export.html'; a.click();
+  URL.revokeObjectURL(url);
+  toast('Exported successfully!','success');
+}
+
+// ─── Events ───
+function initEvents() {
+  $('#importBtn').onclick = () => $('#fileInput').click();
+  $('#dropZoneImportBtn')?.addEventListener('click', () => $('#fileInput').click());
+  $('#fileInput').onchange = e => { if(e.target.files[0]) handleFileImport(e.target.files[0]); e.target.value=''; };
+
+  document.body.addEventListener('dragover', e => { if(e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+  document.body.addEventListener('drop', e => {
+    if(e.dataTransfer.files.length>0 && /\.html?$/i.test(e.dataTransfer.files[0].name)) {
+      e.preventDefault(); handleFileImport(e.dataTransfer.files[0]);
+    }
+  });
+
+  $('#exportBtn').onclick = handleExport;
+  $('#dupeBtn').onclick = showDuplicatesModal;
+
+  $('#themeToggle').onclick = () => {
+    const html=document.documentElement;
+    const isDark=html.getAttribute('data-theme')!=='light';
+    html.setAttribute('data-theme',isDark?'light':'dark');
+    $('#themeToggle').textContent=isDark?'☀️':'🌙';
+    localStorage.setItem('bm_theme',isDark?'light':'dark');
+  };
+
+  $('#toggleSidebar').onclick = () => {
+    const sb=$('#sidebar'); sb.classList.toggle('collapsed'); sb.classList.toggle('mobile-open');
+  };
+
+  let searchTimer;
+  $('#searchInput').oninput = e => {
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(()=>{ Store.searchQuery=e.target.value.trim(); renderContent(); },120);
+  };
+
+  document.addEventListener('keydown', e => {
+    if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();$('#searchInput').focus();}
+  });
+
+  $('#sortSelect').onchange = e => { Store.sortBy=e.target.value; renderContent(); };
+
+  $$('.view-toggle button').forEach(btn=>{
+    btn.onclick = ()=>{
+      $$('.view-toggle button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active'); Store.view=btn.dataset.view; renderContent();
+    };
+  });
+
+  $('#selectAllCb').onchange = e => {
+    const bms=Store.getFilteredBookmarks();
+    if(e.target.checked) bms.forEach(b=>Store.selected.add(b.id)); else Store.selected.clear();
+    renderContent(); updateBulkBar();
+  };
+
+  $('#bulkMoveBtn').onclick = ()=>{ if(Store.selected.size) showMoveModal([...Store.selected]); };
+  $('#bulkDeleteBtn').onclick = ()=>{
+    if(!Store.selected.size) return;
+    if(!confirm(`Delete ${Store.selected.size} bookmark(s)?`)) return;
+    [...Store.selected].forEach(id=>Store.removeNode(id));
+    Store.selected.clear(); renderTree(); renderContent(); updateBulkBar(); toast('Deleted','info');
+  };
+  $('#bulkDeselectBtn').onclick = ()=>{ Store.selected.clear(); renderContent(); updateBulkBar(); };
+
+  $('#newFolderBtn').onclick = ()=>{
+    const pid=Store.activeFolder||Store.root?.id;
+    if(!pid){toast('Import bookmarks first','error');return;}
+    showNewFolderModal(pid);
+  };
+
+  $('#expandAllBtn').onclick = ()=>{
+    const ids=Store.flatFolders.map(f=>f.id);
+    TreeState.expandAll(ids);
+    renderTree();
+  };
+
+  $('#collapseAllBtn').onclick = ()=>{
+    TreeState.collapseAll();
+    renderTree();
+  };
+}
+
+// ─── Init ───
+(function init() {
+  const savedTheme=localStorage.getItem('bm_theme');
+  if(savedTheme){ document.documentElement.setAttribute('data-theme',savedTheme); $('#themeToggle').textContent=savedTheme==='light'?'☀️':'🌙'; }
+
+  TreeState.load();
+  initEvents();
+
+  if(Store.init()){
+    TreeState.initDefaults(Store.root);
+    renderTree(); renderContent();
+  }
+})();
+</script>
+</body>
+</html>
