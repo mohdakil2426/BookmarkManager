@@ -262,6 +262,80 @@ a { color: var(--accent-brand); text-decoration: none; }
 
 /* ==================== BOOKMARK GRID ==================== */
 .content-area { flex: 1; overflow-y: auto; padding: 14px; }
+
+/* Split Panels */
+.content-area.split-mode {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  padding: 10px;
+  background: var(--background);
+}
+.content-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  overflow: hidden;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  position: relative;
+  min-width: 0;
+}
+.content-panel.active {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-color);
+  min-height: 38px;
+  user-select: none;
+}
+.panel-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.panel-close-btn {
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  transition: var(--transition);
+  margin-left: 8px;
+}
+.panel-close-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-glass-hover);
+}
+.panel-title-tag {
+  font-size: 10px;
+  color: var(--text-muted);
+  background: var(--bg-glass);
+  padding: 1px 5px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
 .bookmark-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px;
 }
@@ -322,7 +396,7 @@ a { color: var(--accent-brand); text-decoration: none; }
 .bookmark-list .bookmark-card .card-url { margin-top: 0; flex: 1; min-width: 0; max-width: 400px; color: var(--text-muted); }
 .bookmark-list .bookmark-card .card-meta { flex-shrink: 0; margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
-.bookmark-card.dragging { opacity: 0.4; transform: scale(0.97); }
+.bookmark-card.dragging, .folder-card.dragging { opacity: 0.4; transform: scale(0.97); }
 
 /* ==================== EMPTY / DROP ZONE ==================== */
 .drop-zone {
@@ -561,6 +635,8 @@ html[data-theme="light"] .ctx-item.danger { color: hsl(0 84.2% 60.2%); }
   <div class="ctx-item danger" data-action="delete">🗑 Delete</div>
 </div>
 <div class="ctx-menu" id="folderCtxMenu">
+  <div class="ctx-item" data-action="openInSplit">↕️ Open in split panel</div>
+  <div class="ctx-separator"></div>
   <div class="ctx-item" data-action="rename">✏️ Rename</div>
   <div class="ctx-item" data-action="newSubfolder">📁 New subfolder</div>
   <div class="ctx-separator"></div>
@@ -634,6 +710,28 @@ const Store = {
   filterDomain: 'all',
   displayedBookmarks: [],
   clipboard: null,
+  panels: [
+    {
+      activeFolder: null,
+      selected: new Set(),
+      searchQuery: '',
+      sortBy: 'title',
+      view: 'grid',
+      filterDomain: 'all',
+      displayedBookmarks: []
+    },
+    {
+      activeFolder: null,
+      selected: new Set(),
+      searchQuery: '',
+      sortBy: 'title',
+      view: 'grid',
+      filterDomain: 'all',
+      displayedBookmarks: []
+    }
+  ],
+  activePanelIndex: 0,
+  isSplit: false,
   _origIcons: new Map(), // keep icons in memory, strip from localStorage
 
   init() {
@@ -987,12 +1085,13 @@ function populateDomainFilter() {
     select.appendChild(opt);
   });
 
+  const activePanel = Store.panels[Store.activePanelIndex];
   if (counts[currentVal] || currentVal === 'all') {
     select.value = currentVal;
-    Store.filterDomain = currentVal;
+    if (activePanel) activePanel.filterDomain = currentVal;
   } else {
     select.value = 'all';
-    Store.filterDomain = 'all';
+    if (activePanel) activePanel.filterDomain = 'all';
   }
 }
 
@@ -1037,14 +1136,10 @@ function makeTreeRow({ id, name, count, hasChildren, expanded, isAll, depth }) {
     item.appendChild(cnt);
   }
 
-  // Click → set active folder (only update classes, don't re-render tree)
+  // Click → set active folder
   item.addEventListener('click', e => {
     e.stopPropagation();
-    Store.activeFolder = isAll ? null : id;
-    Store.selected.clear();
-    updateTreeActiveState();
-    renderContent();
-    updateBulkBar();
+    navigateToFolder(isAll ? null : id);
   });
 
   // Right-click (folders only, not "All")
@@ -1065,7 +1160,7 @@ function makeTreeRow({ id, name, count, hasChildren, expanded, isAll, depth }) {
       const ids = JSON.parse(e.dataTransfer.getData('text/plain') || '[]');
       if (ids.length && dropTargetId) {
         Store.moveNodes(ids, dropTargetId);
-        Store.selected.clear();
+        Store.panels.forEach(p => p.selected.clear());
         renderTree(); renderContent(); updateBulkBar();
         toast(`Moved ${ids.length} item(s)`, 'success');
       }
@@ -1076,9 +1171,11 @@ function makeTreeRow({ id, name, count, hasChildren, expanded, isAll, depth }) {
 }
 
 function updateTreeActiveState() {
+  const activePanel = Store.panels[Store.activePanelIndex];
+  const activeFolderId = activePanel ? activePanel.activeFolder : null;
   $$('#treeContainer .tree-item').forEach(el => {
     const id = el.dataset.id;
-    const isActive = (!Store.activeFolder && id === '__all__') || (Store.activeFolder === id);
+    const isActive = (!activeFolderId && id === '__all__') || (activeFolderId === id);
     el.classList.toggle('active', isActive);
   });
 }
@@ -1094,8 +1191,10 @@ function countBookmarks(folder) {
 
 // ─── Navigate to folder (from main content area) ───
 function navigateToFolder(folderId) {
-  Store.activeFolder = folderId || null;
-  Store.selected.clear();
+  const panel = Store.panels[Store.activePanelIndex];
+  if (!panel) return;
+  panel.activeFolder = folderId || null;
+  panel.selected.clear();
   if (folderId) {
     // Expand all ancestors to make the folder visible in the sidebar tree
     const path = Store.getFolderPath(folderId);
@@ -1123,45 +1222,169 @@ function navigateToFolder(folderId) {
   updateBulkBar();
 }
 
-// ─── Breadcrumb ───
-function renderBreadcrumb() {
-  const bar = $('#breadcrumbBar');
-  if (!Store.root || !Store.activeFolder) {
-    bar.classList.remove('visible');
+// ─── Content View (Split Panels + dynamic updates) ───
+function focusPanel(index) {
+  if (Store.activePanelIndex === index) return;
+  Store.activePanelIndex = index;
+  
+  $$('.content-panel').forEach(p => {
+    p.classList.toggle('active', parseInt(p.dataset.index) === index);
+  });
+  
+  updateTreeActiveState();
+  syncToolbarToActivePanel();
+}
+
+function syncToolbarToActivePanel() {
+  const panel = Store.panels[Store.activePanelIndex];
+  if (!panel) return;
+  
+  $('#searchInput').value = panel.searchQuery || '';
+  $('#sortSelect').value = panel.sortBy || 'title';
+  $('#domainFilterSelect').value = panel.filterDomain || 'all';
+  
+  $$('.view-toggle button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === panel.view);
+  });
+
+  const allCb = $('#selectAllCb');
+  if (allCb) {
+    const total = panel.displayedBookmarks.length;
+    const selected = panel.displayedBookmarks.filter(b => panel.selected.has(b.id)).length;
+    allCb.checked = total > 0 && selected === total;
+  }
+
+  updateBulkBar();
+}
+
+function closeSplitView(e) {
+  if (e) e.stopPropagation();
+  Store.isSplit = false;
+  Store.activePanelIndex = 0;
+  Store.panels[1].selected.clear();
+  renderContent();
+  renderTree();
+  syncToolbarToActivePanel();
+}
+
+function renderContent() {
+  const area = $('#contentArea');
+  if (!Store.root) {
+    area.innerHTML = '';
+    area.appendChild(createDropZone());
+    $('#toolbar').style.display = 'none';
     return;
   }
-  bar.classList.add('visible');
-  bar.innerHTML = '';
+  $('#toolbar').style.display = 'flex';
+  updateStats();
 
-  // "All" root
+  // Ensure content panels exist in `#contentArea`
+  let p0 = area.querySelector('.content-panel[data-index="0"]');
+  let p1 = area.querySelector('.content-panel[data-index="1"]');
+
+  if (!p0) {
+    area.innerHTML = `
+      <div class="content-panel" data-index="0"></div>
+      <div class="content-panel" data-index="1" style="display:none;"></div>
+    `;
+    p0 = area.querySelector('.content-panel[data-index="0"]');
+    p1 = area.querySelector('.content-panel[data-index="1"]');
+    
+    // Bind focus events
+    p0.addEventListener('mousedown', () => focusPanel(0));
+    p1.addEventListener('mousedown', () => focusPanel(1));
+  }
+
+  // Adjust split-mode styles and visibility
+  if (Store.isSplit) {
+    area.classList.add('split-mode');
+    p1.style.display = 'flex';
+  } else {
+    area.classList.remove('split-mode');
+    p1.style.display = 'none';
+  }
+
+  // Render Panel 0
+  renderPanel(0);
+  
+  // Render Panel 1 if split
+  if (Store.isSplit) {
+    renderPanel(1);
+  }
+
+  updateBulkBar();
+}
+
+function renderPanelBreadcrumbs(index) {
+  const bar = $(`#panelBreadcrumbs-${index}`);
+  if (!bar) return;
+  const panel = Store.panels[index];
+  
+  bar.innerHTML = '';
+  
+  // "All" crumb
   const allCrumb = document.createElement('span');
   allCrumb.className = 'breadcrumb-item';
   allCrumb.textContent = '📚 All';
-  allCrumb.addEventListener('click', () => navigateToFolder(null));
+  allCrumb.addEventListener('click', (e) => {
+    e.stopPropagation();
+    focusPanel(index);
+    navigateToFolder(null);
+  });
   bar.appendChild(allCrumb);
 
-  const path = Store.getFolderPath(Store.activeFolder);
-  path.forEach((folder, i) => {
-    const sep = document.createElement('span');
-    sep.className = 'breadcrumb-sep';
-    sep.textContent = '›';
-    bar.appendChild(sep);
+  if (panel.activeFolder) {
+    const path = Store.getFolderPath(panel.activeFolder);
+    path.forEach((folder, i) => {
+      const sep = document.createElement('span');
+      sep.className = 'breadcrumb-sep';
+      sep.textContent = '›';
+      bar.appendChild(sep);
 
-    const crumb = document.createElement('span');
-    const isLast = i === path.length - 1;
-    crumb.className = 'breadcrumb-item' + (isLast ? ' current' : '');
-    crumb.textContent = folder.name;
-    if (!isLast) {
-      crumb.addEventListener('click', () => navigateToFolder(folder.id));
-    }
-    bar.appendChild(crumb);
-  });
+      const crumb = document.createElement('span');
+      const isLast = i === path.length - 1;
+      crumb.className = 'breadcrumb-item' + (isLast ? ' current' : '');
+      crumb.textContent = folder.name;
+      if (!isLast) {
+        crumb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          focusPanel(index);
+          navigateToFolder(folder.id);
+        });
+      }
+      bar.appendChild(crumb);
+    });
+  }
 }
 
-// ─── Build a bookmark card element ───
-function createBookmarkCard(bm, showPath) {
+function getFilteredBookmarksForPanel(index) {
+  const panel = Store.panels[index];
+  if (!panel.searchQuery) return null;
+  const q = panel.searchQuery.toLowerCase();
+  let bms = [...Store.flatBookmarks];
+  bms = bms.filter(b =>
+    (b.title || '').toLowerCase().includes(q) ||
+    (b.url || '').toLowerCase().includes(q) ||
+    (b._path || '').toLowerCase().includes(q)
+  );
+  if (panel.filterDomain !== 'all') {
+    bms = bms.filter(b => domainOf(b.url) === panel.filterDomain);
+  }
+  const s = panel.sortBy;
+  bms.sort((a, b) => {
+    if (s === 'title') return (a.title||'').localeCompare(b.title||'');
+    if (s === 'dateDesc') return (b.addDate||0) - (a.addDate||0);
+    if (s === 'dateAsc') return (a.addDate||0) - (b.addDate||0);
+    if (s === 'domain') return domainOf(a.url).localeCompare(domainOf(b.url));
+    return 0;
+  });
+  return bms;
+}
+
+function createBookmarkCardForPanel(bm, showPath, panelIndex) {
+  const panel = Store.panels[panelIndex];
   const card = document.createElement('div');
-  card.className = 'bookmark-card' + (Store.selected.has(bm.id) ? ' selected' : '');
+  card.className = 'bookmark-card' + (panel.selected.has(bm.id) ? ' selected' : '');
   card.dataset.id = bm.id;
   card.draggable = true;
   if (Store.clipboard && Store.clipboard.action === 'cut' && Store.clipboard.ids.includes(bm.id)) {
@@ -1175,7 +1398,7 @@ function createBookmarkCard(bm, showPath) {
 
   card.innerHTML = `
     <div class="card-header">
-      <input type="checkbox" class="card-checkbox" ${Store.selected.has(bm.id)?'checked':''} />
+      <input type="checkbox" class="card-checkbox" ${panel.selected.has(bm.id)?'checked':''} />
       <div class="card-favicon">${faviconHTML}</div>
       <div class="card-info">
         <div class="card-title">${esc(bm.title)}</div>
@@ -1193,39 +1416,62 @@ function createBookmarkCard(bm, showPath) {
     </div>`;
 
   const toggleSelect = (selected) => {
-    if (selected) Store.selected.add(bm.id); else Store.selected.delete(bm.id);
+    if (selected) panel.selected.add(bm.id); else panel.selected.delete(bm.id);
     card.classList.toggle('selected', selected);
     const cb = card.querySelector('.card-checkbox');
     if (cb) cb.checked = selected;
+    
+    // Sync the global Select All checkbox if this is the active panel
+    if (panelIndex === Store.activePanelIndex) {
+      const allCb = $('#selectAllCb');
+      if (allCb) {
+        const total = panel.displayedBookmarks.length;
+        const selCount = panel.displayedBookmarks.filter(b => panel.selected.has(b.id)).length;
+        allCb.checked = total > 0 && selCount === total;
+      }
+    }
     updateBulkBar();
   };
 
   card.querySelector('.card-checkbox').addEventListener('change', e => {
     e.stopPropagation();
+    focusPanel(panelIndex);
     toggleSelect(e.target.checked);
   });
   card.addEventListener('click', e => {
     if (e.target.closest('.card-checkbox') || e.target.closest('.card-actions')) return;
-    toggleSelect(!Store.selected.has(bm.id));
+    focusPanel(panelIndex);
+    toggleSelect(!panel.selected.has(bm.id));
   });
   card.addEventListener('dblclick', e => {
     if (e.target.closest('.card-checkbox') || e.target.closest('.card-actions')) return;
+    focusPanel(panelIndex);
     toggleSelect(true);
     window.open(bm.url, '_blank');
   });
   card.querySelectorAll('.card-actions button').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
+      focusPanel(panelIndex);
       const act = btn.dataset.act;
       if (act === 'open') window.open(bm.url, '_blank');
       else if (act === 'copy') { navigator.clipboard.writeText(bm.url).then(()=>toast('URL copied','success')).catch(()=>toast('Copy failed','error')); }
-      else if (act === 'delete') { Store.removeNode(bm.id); renderTree(); renderContent(); toast('Deleted','info'); }
+      else if (act === 'delete') {
+        Store.removeNode(bm.id);
+        panel.selected.delete(bm.id);
+        renderTree(); renderContent(); toast('Deleted','info');
+      }
     });
   });
-  card.addEventListener('contextmenu', e => { e.preventDefault(); showBookmarkCtx(e, bm); });
+  card.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    focusPanel(panelIndex);
+    showBookmarkCtx(e, bm);
+  });
   card.addEventListener('dragstart', e => {
+    focusPanel(panelIndex);
     card.classList.add('dragging');
-    const ids = Store.selected.size > 0 && Store.selected.has(bm.id) ? [...Store.selected] : [bm.id];
+    const ids = panel.selected.size > 0 && panel.selected.has(bm.id) ? [...panel.selected] : [bm.id];
     e.dataTransfer.setData('text/plain', JSON.stringify(ids));
     e.dataTransfer.effectAllowed = 'move';
   });
@@ -1233,52 +1479,75 @@ function createBookmarkCard(bm, showPath) {
   return card;
 }
 
-// ─── Content View (Chrome-like: direct children + navigable subfolders) ───
-function renderContent() {
-  const area = $('#contentArea');
-  if (!Store.root) {
-    area.innerHTML = '';
-    area.appendChild(createDropZone());
-    $('#toolbar').style.display = 'none';
-    $('#breadcrumbBar').classList.remove('visible');
-    return;
-  }
-  $('#toolbar').style.display = 'flex';
-  updateStats();
-  renderBreadcrumb();
+function renderPanel(index) {
+  const panelEl = $(`.content-panel[data-index="${index}"]`);
+  if (!panelEl) return;
 
-  // ── Search mode: show all matching bookmarks with folder paths ──
-  const searchResults = Store.getFilteredBookmarks();
+  const panel = Store.panels[index];
+  
+  // Render breadcrumbs inside the panel header
+  let headerHTML = '';
+  if (index === 1) {
+    headerHTML = `<div class="panel-header">
+      <div class="panel-breadcrumbs" id="panelBreadcrumbs-${index}"></div>
+      <button class="panel-close-btn" title="Close Split View" onclick="closeSplitView(event)">✕</button>
+    </div>`;
+  } else {
+    headerHTML = `<div class="panel-header">
+      <div class="panel-breadcrumbs" id="panelBreadcrumbs-${index}"></div>
+      ${Store.isSplit ? '<span class="panel-title-tag">Panel 1</span>' : ''}
+    </div>`;
+  }
+
+  // Body container for cards (scrollable)
+  let bodyEl = panelEl.querySelector('.panel-body');
+  if (!bodyEl) {
+    panelEl.innerHTML = headerHTML + `<div class="panel-body"></div>`;
+    bodyEl = panelEl.querySelector('.panel-body');
+  } else {
+    const oldHeader = panelEl.querySelector('.panel-header');
+    if (oldHeader) {
+      const temp = document.createElement('div');
+      temp.innerHTML = headerHTML;
+      panelEl.replaceChild(temp.firstElementChild, oldHeader);
+    }
+  }
+
+  // Render breadcrumbs
+  renderPanelBreadcrumbs(index);
+
+  // Clear previous body content
+  bodyEl.innerHTML = '';
+
+  // Calculate matching bookmarks for this panel
+  const searchResults = getFilteredBookmarksForPanel(index);
   if (searchResults !== null) {
-    Store.displayedBookmarks = searchResults;
-    // Search is active → recursive results
-    area.innerHTML = '';
+    panel.displayedBookmarks = searchResults;
     if (searchResults.length === 0) {
-      area.innerHTML = '<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><p>No bookmarks match your search</p></div>';
+      bodyEl.innerHTML = '<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><p>No bookmarks match your search</p></div>';
       return;
     }
     const grid = document.createElement('div');
-    grid.className = Store.view === 'list' ? 'bookmark-grid bookmark-list' : 'bookmark-grid';
-    searchResults.forEach(bm => grid.appendChild(createBookmarkCard(bm, true)));
-    area.appendChild(grid);
-    setupContentAreaDrop(area);
+    grid.className = panel.view === 'list' ? 'bookmark-grid bookmark-list' : 'bookmark-grid';
+    searchResults.forEach(bm => grid.appendChild(createBookmarkCardForPanel(bm, true, index)));
+    bodyEl.appendChild(grid);
+    setupContentAreaDrop(bodyEl, index);
     return;
   }
 
-  // ── Browse mode: show direct children of active folder ──
-  const folderId = Store.activeFolder;
-  const { folders: subFolders, bookmarks: directBookmarks } = Store.getDirectChildren(folderId);
+  // Browse mode
+  const { folders: subFolders, bookmarks: directBookmarks } = Store.getDirectChildren(panel.activeFolder);
 
   // Apply domain filter
-  let displayedBookmarks = [...directBookmarks];
-  if (Store.filterDomain !== 'all') {
-    displayedBookmarks = displayedBookmarks.filter(b => domainOf(b.url) === Store.filterDomain);
+  let displayed = [...directBookmarks];
+  if (panel.filterDomain !== 'all') {
+    displayed = displayed.filter(b => domainOf(b.url) === panel.filterDomain);
   }
-  Store.displayedBookmarks = displayedBookmarks;
+  panel.displayedBookmarks = displayed;
 
-  // Sort bookmarks
-  const s = Store.sortBy;
-  displayedBookmarks.sort((a, b) => {
+  // Sort
+  const s = panel.sortBy;
+  displayed.sort((a, b) => {
     if (s === 'title') return (a.title||'').localeCompare(b.title||'');
     if (s === 'dateDesc') return (b.addDate||0) - (a.addDate||0);
     if (s === 'dateAsc') return (a.addDate||0) - (b.addDate||0);
@@ -1286,25 +1555,22 @@ function renderContent() {
     return 0;
   });
 
-  area.innerHTML = '';
-
-  if (subFolders.length === 0 && displayedBookmarks.length === 0) {
-    const isFiltered = Store.filterDomain !== 'all';
-    area.innerHTML = `<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg><p>${isFiltered ? 'No bookmarks match the selected domain' : 'This folder is empty'}</p></div>`;
+  if (subFolders.length === 0 && displayed.length === 0) {
+    const isFiltered = panel.filterDomain !== 'all';
+    bodyEl.innerHTML = `<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg><p>${isFiltered ? 'No bookmarks match the selected domain' : 'This folder is empty'}</p></div>`;
     return;
   }
 
   const fragment = document.createDocumentFragment();
 
-  // ── Subfolder cards ──
+  // Render Folders
   if (subFolders.length > 0) {
-    if (displayedBookmarks.length > 0) {
+    if (displayed.length > 0) {
       const label = document.createElement('div');
       label.className = 'content-section-label';
       label.textContent = `Folders (${subFolders.length})`;
       fragment.appendChild(label);
     }
-
     const folderGrid = document.createElement('div');
     folderGrid.className = 'folder-grid';
 
@@ -1326,9 +1592,22 @@ function renderContent() {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
         </div>`;
 
-      fc.addEventListener('click', () => navigateToFolder(folder.id));
+      fc.draggable = true;
+      fc.addEventListener('dragstart', e => {
+        focusPanel(index);
+        fc.classList.add('dragging');
+        e.dataTransfer.setData('text/plain', JSON.stringify([folder.id]));
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      fc.addEventListener('dragend', () => fc.classList.remove('dragging'));
 
-      // Drop target for folder cards
+      fc.addEventListener('click', (e) => {
+        e.stopPropagation();
+        focusPanel(index);
+        navigateToFolder(folder.id);
+      });
+
+      // Drop target for folder cards (cross-panel support!)
       fc.addEventListener('dragover', e => { e.preventDefault(); fc.style.borderColor = 'var(--ring)'; });
       fc.addEventListener('dragleave', () => { fc.style.borderColor = ''; });
       fc.addEventListener('drop', e => {
@@ -1337,7 +1616,7 @@ function renderContent() {
           const ids = JSON.parse(e.dataTransfer.getData('text/plain') || '[]');
           if (ids.length) {
             Store.moveNodes(ids, folder.id);
-            Store.selected.clear();
+            Store.panels.forEach(p => p.selected.clear());
             renderTree(); renderContent(); updateBulkBar();
             toast(`Moved ${ids.length} item(s)`, 'success');
           }
@@ -1355,23 +1634,22 @@ function renderContent() {
     fragment.appendChild(folderGrid);
   }
 
-  // ── Bookmark cards ──
-  if (displayedBookmarks.length > 0) {
+  // Render Bookmarks
+  if (displayed.length > 0) {
     if (subFolders.length > 0) {
       const label = document.createElement('div');
       label.className = 'content-section-label';
-      label.textContent = `Bookmarks (${displayedBookmarks.length})`;
+      label.textContent = `Bookmarks (${displayed.length})`;
       fragment.appendChild(label);
     }
-
     const grid = document.createElement('div');
-    grid.className = Store.view === 'list' ? 'bookmark-grid bookmark-list' : 'bookmark-grid';
-    displayedBookmarks.forEach(bm => grid.appendChild(createBookmarkCard(bm, false)));
+    grid.className = panel.view === 'list' ? 'bookmark-grid bookmark-list' : 'bookmark-grid';
+    displayed.forEach(bm => grid.appendChild(createBookmarkCardForPanel(bm, false, index)));
     fragment.appendChild(grid);
   }
 
-  area.appendChild(fragment);
-  setupContentAreaDrop(area);
+  bodyEl.appendChild(fragment);
+  setupContentAreaDrop(bodyEl, index);
 }
 
 function createDropZone() {
@@ -1384,14 +1662,38 @@ function createDropZone() {
   return dz;
 }
 
-function setupContentAreaDrop(area) {
+function setupContentAreaDrop(area, index) {
   area.addEventListener('dragover', e => {
-    if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); area.style.outline='2px dashed var(--ring)'; area.style.outlineOffset='-4px'; }
+    if (e.dataTransfer.types.includes('Files')) {
+      e.preventDefault(); area.style.outline='2px dashed var(--ring)'; area.style.outlineOffset='-4px';
+    } else if (e.dataTransfer.types.includes('text/plain')) {
+      e.preventDefault();
+      area.style.background = 'var(--accent)';
+    }
   });
-  area.addEventListener('dragleave', () => { area.style.outline=''; });
+  area.addEventListener('dragleave', () => {
+    area.style.outline = '';
+    area.style.background = '';
+  });
   area.addEventListener('drop', e => {
-    area.style.outline='';
-    if (e.dataTransfer.files.length > 0) { e.preventDefault(); handleFileImport(e.dataTransfer.files[0]); }
+    area.style.outline = '';
+    area.style.background = '';
+    if (e.dataTransfer.files.length > 0) {
+      e.preventDefault();
+      handleFileImport(e.dataTransfer.files[0]);
+    } else {
+      e.preventDefault();
+      try {
+        const ids = JSON.parse(e.dataTransfer.getData('text/plain') || '[]');
+        const targetFolderId = Store.panels[index].activeFolder || Store.root?.id;
+        if (ids.length && targetFolderId) {
+          Store.moveNodes(ids, targetFolderId);
+          Store.panels.forEach(p => p.selected.clear());
+          renderTree(); renderContent(); updateBulkBar();
+          toast(`Moved ${ids.length} item(s)`, 'success');
+        }
+      } catch {}
+    }
   });
 }
 
@@ -1406,10 +1708,14 @@ function updateStats() {
 
 function updateBulkBar() {
   const bar = $('#bulkBar');
-  const count = Store.selected.size;
-  if (count > 0) { bar.classList.add('visible'); $('#bulkCount').textContent = count; }
-  else { bar.classList.remove('visible'); }
-  $('#selectAllCb').checked = false;
+  const activePanel = Store.panels[Store.activePanelIndex];
+  const count = activePanel ? activePanel.selected.size : 0;
+  if (count > 0) {
+    bar.classList.add('visible');
+    $('#bulkCount').textContent = count;
+  } else {
+    bar.classList.remove('visible');
+  }
 }
 
 // ─── Context Menus ───
@@ -1426,17 +1732,30 @@ $('#ctxMenu').addEventListener('click', e => {
   else if(a==='copy') navigator.clipboard.writeText(_ctxBm.url).then(()=>toast('Copied','success'));
   else if(a==='move') showMoveModal([_ctxBm.id]);
   else if(a==='edit') showEditModal(_ctxBm);
-  else if(a==='delete') { Store.removeNode(_ctxBm.id); renderTree(); renderContent(); toast('Deleted','info'); }
+  else if(a==='delete') {
+    Store.removeNode(_ctxBm.id);
+    Store.panels.forEach(p => p.selected.delete(_ctxBm.id));
+    renderTree(); renderContent(); toast('Deleted','info');
+  }
 });
 
 $('#folderCtxMenu').addEventListener('click', e => {
   const a=e.target.closest('.ctx-item')?.dataset.action; if(!a||!_ctxFolder) return; hideMenus();
-  if(a==='rename') showRenameModal(_ctxFolder);
+  if(a==='openInSplit') {
+    Store.isSplit = true;
+    Store.panels[1].activeFolder = _ctxFolder.id;
+    Store.activePanelIndex = 1;
+    TreeState.expand(_ctxFolder.id);
+    renderTree(); renderContent(); syncToolbarToActivePanel();
+  }
+  else if(a==='rename') showRenameModal(_ctxFolder);
   else if(a==='newSubfolder') showNewFolderModal(_ctxFolder.id);
   else if(a==='deleteFolder') {
     if(confirm('Delete folder "'+_ctxFolder.name+'" and all contents?')) {
       Store.removeNode(_ctxFolder.id);
-      if(Store.activeFolder===_ctxFolder.id) Store.activeFolder=null;
+      Store.panels.forEach(p => {
+        if (p.activeFolder === _ctxFolder.id) p.activeFolder = null;
+      });
       renderTree(); renderContent(); toast('Folder deleted','info');
     }
   }
@@ -1517,7 +1836,7 @@ function showMoveModal(ids) {
   };
   $('#mMOk').onclick = () => {
     if(!sel){toast('Select a folder','error');return;}
-    Store.moveNodes(ids,sel); Store.selected.clear();
+    Store.moveNodes(ids,sel); Store.panels.forEach(p => p.selected.clear());
     renderTree(); renderContent(); updateBulkBar(); closeModal();
     toast(`Moved ${ids.length} item(s)`,'success');
   };
@@ -1557,8 +1876,14 @@ function handleFileImport(file) {
       Store.root=parseBookmarkHTML(e.target.result);
       Store._index();
       Store.save();
-      Store.activeFolder=null;
-      Store.selected.clear();
+      Store.panels.forEach(p => {
+        p.activeFolder = null;
+        p.selected.clear();
+        p.searchQuery = '';
+        p.filterDomain = 'all';
+      });
+      Store.activePanelIndex = 0;
+      Store.isSplit = false;
       TreeState._expanded.clear();
       TreeState.initDefaults(Store.root);
       renderTree(); renderContent();
@@ -1609,7 +1934,13 @@ function initEvents() {
   let searchTimer;
   $('#searchInput').oninput = e => {
     clearTimeout(searchTimer);
-    searchTimer=setTimeout(()=>{ Store.searchQuery=e.target.value.trim(); renderContent(); },120);
+    searchTimer=setTimeout(()=>{
+      const activePanel = Store.panels[Store.activePanelIndex];
+      if (activePanel) {
+        activePanel.searchQuery = e.target.value.trim();
+        renderContent();
+      }
+    },120);
   };
 
   document.addEventListener('keydown', e => {
@@ -1618,19 +1949,21 @@ function initEvents() {
     // Ctrl+C (Copy Selected Bookmarks/Folders)
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
       if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
-      if (Store.selected.size > 0) {
-        Store.clipboard = { action: 'copy', ids: [...Store.selected] };
-        toast(`Copied ${Store.selected.size} item(s)`, 'success');
+      const activePanel = Store.panels[Store.activePanelIndex];
+      if (activePanel && activePanel.selected.size > 0) {
+        Store.clipboard = { action: 'copy', ids: [...activePanel.selected] };
+        toast(`Copied ${activePanel.selected.size} item(s)`, 'success');
         $$('.bookmark-card').forEach(el => el.style.opacity = ''); // Reset visual dimming of previous cut
       }
     }
     // Ctrl+X (Cut Selected Bookmarks/Folders)
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') {
       if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
-      if (Store.selected.size > 0) {
-        Store.clipboard = { action: 'cut', ids: [...Store.selected] };
-        toast(`Cut ${Store.selected.size} item(s)`, 'info');
-        const cutIds = new Set(Store.selected);
+      const activePanel = Store.panels[Store.activePanelIndex];
+      if (activePanel && activePanel.selected.size > 0) {
+        Store.clipboard = { action: 'cut', ids: [...activePanel.selected] };
+        toast(`Cut ${activePanel.selected.size} item(s)`, 'info');
+        const cutIds = new Set(activePanel.selected);
         $$('.bookmark-card').forEach(el => {
           if (cutIds.has(el.dataset.id)) el.style.opacity = '0.5';
           else el.style.opacity = '';
@@ -1640,8 +1973,9 @@ function initEvents() {
     // Ctrl+V (Paste Bookmarks/Folders into active folder)
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
       if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
-      if (Store.clipboard && Store.clipboard.ids.length > 0) {
-        const targetFolderId = Store.activeFolder || Store.root?.id;
+      const activePanel = Store.panels[Store.activePanelIndex];
+      if (activePanel && Store.clipboard && Store.clipboard.ids.length > 0) {
+        const targetFolderId = activePanel.activeFolder || Store.root?.id;
         if (!targetFolderId) return;
 
         if (Store.clipboard.action === 'cut') {
@@ -1670,7 +2004,7 @@ function initEvents() {
             toast(`Pasted ${clonedNodes.length} item(s)`, 'success');
           }
         }
-        Store.selected.clear();
+        Store.panels.forEach(p => p.selected.clear());
         renderTree();
         renderContent();
         updateBulkBar();
@@ -1678,33 +2012,63 @@ function initEvents() {
     }
   });
 
-  $('#sortSelect').onchange = e => { Store.sortBy=e.target.value; renderContent(); };
-  $('#domainFilterSelect').onchange = e => { Store.filterDomain=e.target.value; renderContent(); };
+  $('#sortSelect').onchange = e => {
+    const activePanel = Store.panels[Store.activePanelIndex];
+    if (activePanel) {
+      activePanel.sortBy = e.target.value;
+      renderContent();
+    }
+  };
+  $('#domainFilterSelect').onchange = e => {
+    const activePanel = Store.panels[Store.activePanelIndex];
+    if (activePanel) {
+      activePanel.filterDomain = e.target.value;
+      renderContent();
+    }
+  };
 
   $$('.view-toggle button').forEach(btn=>{
     btn.onclick = ()=>{
-      $$('.view-toggle button').forEach(b=>b.classList.remove('active'));
-      btn.classList.add('active'); Store.view=btn.dataset.view; renderContent();
+      const activePanel = Store.panels[Store.activePanelIndex];
+      if (activePanel) {
+        $$('.view-toggle button').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        activePanel.view = btn.dataset.view;
+        renderContent();
+      }
     };
   });
 
   $('#selectAllCb').onchange = e => {
-    const bms = Store.displayedBookmarks;
-    if(e.target.checked) bms.forEach(b=>Store.selected.add(b.id)); else Store.selected.clear();
-    renderContent(); updateBulkBar();
+    const activePanel = Store.panels[Store.activePanelIndex];
+    if (activePanel) {
+      const bms = activePanel.displayedBookmarks;
+      if(e.target.checked) bms.forEach(b=>activePanel.selected.add(b.id)); else activePanel.selected.clear();
+      renderContent(); updateBulkBar();
+    }
   };
 
-  $('#bulkMoveBtn').onclick = ()=>{ if(Store.selected.size) showMoveModal([...Store.selected]); };
-  $('#bulkDeleteBtn').onclick = ()=>{
-    if(!Store.selected.size) return;
-    if(!confirm(`Delete ${Store.selected.size} bookmark(s)?`)) return;
-    Store.removeNodes([...Store.selected]);
-    Store.selected.clear(); renderTree(); renderContent(); updateBulkBar(); toast('Deleted','info');
+  $('#bulkMoveBtn').onclick = ()=>{
+    const activePanel = Store.panels[Store.activePanelIndex];
+    if(activePanel && activePanel.selected.size) showMoveModal([...activePanel.selected]);
   };
-  $('#bulkDeselectBtn').onclick = ()=>{ Store.selected.clear(); renderContent(); updateBulkBar(); };
+  $('#bulkDeleteBtn').onclick = ()=>{
+    const activePanel = Store.panels[Store.activePanelIndex];
+    if(!activePanel || !activePanel.selected.size) return;
+    if(!confirm(`Delete ${activePanel.selected.size} bookmark(s)?`)) return;
+    Store.removeNodes([...activePanel.selected]);
+    activePanel.selected.clear(); renderTree(); renderContent(); updateBulkBar(); toast('Deleted','info');
+  };
+  $('#bulkDeselectBtn').onclick = ()=>{
+    const activePanel = Store.panels[Store.activePanelIndex];
+    if (activePanel) {
+      activePanel.selected.clear(); renderContent(); updateBulkBar();
+    }
+  };
 
   $('#newFolderBtn').onclick = ()=>{
-    const pid=Store.activeFolder||Store.root?.id;
+    const activePanel = Store.panels[Store.activePanelIndex];
+    const pid=(activePanel ? activePanel.activeFolder : null) || Store.root?.id;
     if(!pid){toast('Import bookmarks first','error');return;}
     showNewFolderModal(pid);
   };
@@ -1732,6 +2096,7 @@ function initEvents() {
   if(Store.init()){
     TreeState.initDefaults(Store.root);
     renderTree(); renderContent();
+    syncToolbarToActivePanel();
   }
 })();
 </script>
