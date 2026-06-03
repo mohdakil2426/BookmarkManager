@@ -297,6 +297,47 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb { background: hsl(240 5% 80%)
 .empty-state svg { opacity: 0.2; margin-bottom: 10px; }
 .empty-state p { font-size: 13px; }
 
+/* Breadcrumb */
+.breadcrumb-bar {
+  padding: 8px 16px; border-bottom: 1px solid var(--border-color);
+  display: none; align-items: center; gap: 4px; flex-shrink: 0;
+  font-size: 13px; flex-wrap: wrap; min-height: 36px;
+}
+.breadcrumb-bar.visible { display: flex; }
+.breadcrumb-item {
+  color: var(--text-muted); cursor: pointer; padding: 2px 4px;
+  border-radius: 4px; transition: var(--transition); white-space: nowrap;
+}
+.breadcrumb-item:hover { color: var(--text-primary); background: var(--bg-glass); }
+.breadcrumb-item.current { color: var(--text-primary); font-weight: 500; cursor: default; }
+.breadcrumb-item.current:hover { background: none; }
+.breadcrumb-sep { color: var(--text-muted); font-size: 11px; user-select: none; }
+
+/* Folder cards in main content */
+.folder-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px;
+  margin-bottom: 12px;
+}
+.folder-card {
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); padding: 10px 12px;
+  display: flex; align-items: center; gap: 10px;
+  cursor: pointer; transition: var(--transition); user-select: none;
+}
+.folder-card:hover { border-color: var(--border-hover); background: var(--accent); }
+.folder-card .folder-card-icon { font-size: 20px; flex-shrink: 0; }
+.folder-card .folder-card-info { flex: 1; min-width: 0; }
+.folder-card .folder-card-name {
+  font-size: 13px; font-weight: 500; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.folder-card .folder-card-count { font-size: 11px; color: var(--text-muted); }
+.folder-card .folder-card-arrow { color: var(--text-muted); flex-shrink: 0; }
+.content-section-label {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-muted); margin-bottom: 8px; margin-top: 4px;
+}
+
 /* ==================== MODAL ==================== */
 .modal-overlay {
   position: fixed; inset: 0; background: hsl(0 0% 0% / 0.5); z-index: 1000;
@@ -442,6 +483,7 @@ html[data-theme="light"] .ctx-item.danger { color: hsl(0 84.2% 60.2%); }
       <button class="btn btn-danger" id="bulkDeleteBtn">🗑 Delete</button>
       <button class="btn btn-ghost" id="bulkDeselectBtn">✕ Clear</button>
     </div>
+    <div class="breadcrumb-bar" id="breadcrumbBar"></div>
     <div class="content-area" id="contentArea">
       <div class="drop-zone" id="dropZone">
         <div class="drop-zone-icon">📂</div>
@@ -657,7 +699,20 @@ const Store = {
     return Object.entries(map).filter(([, v]) => v.length > 1);
   },
 
-  getBookmarksInFolder(folderId) {
+  // Get direct children of a folder (not recursive) — Chrome-like
+  getDirectChildren(folderId) {
+    const folder = folderId ? this.findFolder(folderId) : this.root;
+    if (!folder) return { folders: [], bookmarks: [] };
+    const folders = [], bookmarks = [];
+    (folder.children || []).forEach(c => {
+      if (c.type === 'folder') folders.push(c);
+      else if (c.type === 'bookmark') bookmarks.push(c);
+    });
+    return { folders, bookmarks };
+  },
+
+  // Get all bookmarks recursively (for search and "All" view)
+  getAllBookmarksInFolder(folderId) {
     if (!folderId || folderId === this.root?.id) return [...this.flatBookmarks];
     const folder = this.findFolder(folderId);
     if (!folder) return [];
@@ -671,16 +726,34 @@ const Store = {
     return result;
   },
 
+  // Build breadcrumb path from root to given folder
+  getFolderPath(folderId) {
+    if (!folderId || !this.root) return [];
+    const path = [];
+    const walk = (node, trail) => {
+      const current = [...trail, node];
+      if (node.id === folderId) { path.push(...current); return true; }
+      if (node.children) {
+        for (const c of node.children) {
+          if (c.type === 'folder' && walk(c, current)) return true;
+        }
+      }
+      return false;
+    };
+    walk(this.root, []);
+    return path;
+  },
+
   getFilteredBookmarks() {
-    let bms = this.getBookmarksInFolder(this.activeFolder);
-    if (this.searchQuery) {
-      const q = this.searchQuery.toLowerCase();
-      bms = bms.filter(b =>
-        (b.title || '').toLowerCase().includes(q) ||
-        (b.url || '').toLowerCase().includes(q) ||
-        (b._path || '').toLowerCase().includes(q)
-      );
-    }
+    // Search mode: search ALL bookmarks recursively
+    if (!this.searchQuery) return null; // signal to use direct-children mode
+    const q = this.searchQuery.toLowerCase();
+    let bms = [...this.flatBookmarks];
+    bms = bms.filter(b =>
+      (b.title || '').toLowerCase().includes(q) ||
+      (b.url || '').toLowerCase().includes(q) ||
+      (b._path || '').toLowerCase().includes(q)
+    );
     const s = this.sortBy;
     bms.sort((a, b) => {
       if (s === 'title') return (a.title||'').localeCompare(b.title||'');
@@ -907,89 +980,242 @@ function countBookmarks(folder) {
   return c;
 }
 
-// ─── Content View ───
+// ─── Navigate to folder (from main content area) ───
+function navigateToFolder(folderId) {
+  Store.activeFolder = folderId || null;
+  Store.selected.clear();
+  updateTreeActiveState();
+  // Auto-expand the folder in tree so sidebar stays in sync
+  if (folderId) TreeState.expand(folderId);
+  renderContent();
+  updateBulkBar();
+}
+
+// ─── Breadcrumb ───
+function renderBreadcrumb() {
+  const bar = $('#breadcrumbBar');
+  if (!Store.root || !Store.activeFolder) {
+    bar.classList.remove('visible');
+    return;
+  }
+  bar.classList.add('visible');
+  bar.innerHTML = '';
+
+  // "All" root
+  const allCrumb = document.createElement('span');
+  allCrumb.className = 'breadcrumb-item';
+  allCrumb.textContent = '📚 All';
+  allCrumb.addEventListener('click', () => navigateToFolder(null));
+  bar.appendChild(allCrumb);
+
+  const path = Store.getFolderPath(Store.activeFolder);
+  path.forEach((folder, i) => {
+    const sep = document.createElement('span');
+    sep.className = 'breadcrumb-sep';
+    sep.textContent = '›';
+    bar.appendChild(sep);
+
+    const crumb = document.createElement('span');
+    const isLast = i === path.length - 1;
+    crumb.className = 'breadcrumb-item' + (isLast ? ' current' : '');
+    crumb.textContent = folder.name;
+    if (!isLast) {
+      crumb.addEventListener('click', () => navigateToFolder(folder.id));
+    }
+    bar.appendChild(crumb);
+  });
+}
+
+// ─── Build a bookmark card element ───
+function createBookmarkCard(bm, showPath) {
+  const card = document.createElement('div');
+  card.className = 'bookmark-card' + (Store.selected.has(bm.id) ? ' selected' : '');
+  card.dataset.id = bm.id;
+  card.draggable = true;
+
+  const domain = domainOf(bm.url);
+  const faviconHTML = bm.icon
+    ? `<img src="${bm.icon}" alt="" loading="lazy" onerror="this.parentElement.textContent='🌐'">`
+    : (domain ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" alt="" loading="lazy" onerror="this.parentElement.textContent='🌐'">` : '🌐');
+
+  card.innerHTML = `
+    <div class="card-header">
+      <input type="checkbox" class="card-checkbox" ${Store.selected.has(bm.id)?'checked':''} />
+      <div class="card-favicon">${faviconHTML}</div>
+      <div class="card-info">
+        <div class="card-title">${esc(bm.title)}</div>
+        <div class="card-url">${esc(domain || bm.url)}</div>
+      </div>
+      <div class="card-actions">
+        <button title="Open" data-act="open">🔗</button>
+        <button title="Copy" data-act="copy">📋</button>
+        <button title="Delete" data-act="delete">🗑</button>
+      </div>
+    </div>
+    <div class="card-meta">
+      ${showPath ? `<span class="card-folder-tag">${esc(bm._path || '')}</span>` : ''}
+      ${bm.addDate ? '<span>' + dateStr(bm.addDate) + '</span>' : ''}
+    </div>`;
+
+  card.querySelector('.card-checkbox').addEventListener('change', e => {
+    e.stopPropagation();
+    if (e.target.checked) Store.selected.add(bm.id); else Store.selected.delete(bm.id);
+    card.classList.toggle('selected', e.target.checked);
+    updateBulkBar();
+  });
+  card.addEventListener('click', e => {
+    if (e.target.closest('.card-checkbox') || e.target.closest('.card-actions')) return;
+    window.open(bm.url, '_blank');
+  });
+  card.querySelectorAll('.card-actions button').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const act = btn.dataset.act;
+      if (act === 'open') window.open(bm.url, '_blank');
+      else if (act === 'copy') { navigator.clipboard.writeText(bm.url).then(()=>toast('URL copied','success')).catch(()=>toast('Copy failed','error')); }
+      else if (act === 'delete') { Store.removeNode(bm.id); renderTree(); renderContent(); toast('Deleted','info'); }
+    });
+  });
+  card.addEventListener('contextmenu', e => { e.preventDefault(); showBookmarkCtx(e, bm); });
+  card.addEventListener('dragstart', e => {
+    card.classList.add('dragging');
+    const ids = Store.selected.size > 0 && Store.selected.has(bm.id) ? [...Store.selected] : [bm.id];
+    e.dataTransfer.setData('text/plain', JSON.stringify(ids));
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  card.addEventListener('dragend', () => card.classList.remove('dragging'));
+  return card;
+}
+
+// ─── Content View (Chrome-like: direct children + navigable subfolders) ───
 function renderContent() {
   const area = $('#contentArea');
   if (!Store.root) {
     area.innerHTML = '';
     area.appendChild(createDropZone());
     $('#toolbar').style.display = 'none';
+    $('#breadcrumbBar').classList.remove('visible');
     return;
   }
   $('#toolbar').style.display = 'flex';
-  const bms = Store.getFilteredBookmarks();
   updateStats();
+  renderBreadcrumb();
 
-  if (bms.length === 0) {
-    area.innerHTML = '<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg><p>No bookmarks found</p></div>';
+  // ── Search mode: show all matching bookmarks with folder paths ──
+  const searchResults = Store.getFilteredBookmarks();
+  if (searchResults !== null) {
+    // Search is active → recursive results
+    area.innerHTML = '';
+    if (searchResults.length === 0) {
+      area.innerHTML = '<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><p>No bookmarks match your search</p></div>';
+      return;
+    }
+    const grid = document.createElement('div');
+    grid.className = Store.view === 'list' ? 'bookmark-grid bookmark-list' : 'bookmark-grid';
+    searchResults.forEach(bm => grid.appendChild(createBookmarkCard(bm, true)));
+    area.appendChild(grid);
+    setupContentAreaDrop(area);
     return;
   }
 
-  const grid = document.createElement('div');
-  grid.className = Store.view === 'list' ? 'bookmark-grid bookmark-list' : 'bookmark-grid';
+  // ── Browse mode: show direct children of active folder ──
+  const folderId = Store.activeFolder;
+  const { folders: subFolders, bookmarks: directBookmarks } = Store.getDirectChildren(folderId);
 
-  bms.forEach(bm => {
-    const card = document.createElement('div');
-    card.className = 'bookmark-card' + (Store.selected.has(bm.id) ? ' selected' : '');
-    card.dataset.id = bm.id;
-    card.draggable = true;
-
-    const domain = domainOf(bm.url);
-    const faviconHTML = bm.icon
-      ? `<img src="${bm.icon}" alt="" loading="lazy" onerror="this.parentElement.textContent='🌐'">`
-      : (domain ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32" alt="" loading="lazy" onerror="this.parentElement.textContent='🌐'">` : '🌐');
-
-    card.innerHTML = `
-      <div class="card-header">
-        <input type="checkbox" class="card-checkbox" ${Store.selected.has(bm.id)?'checked':''} />
-        <div class="card-favicon">${faviconHTML}</div>
-        <div class="card-info">
-          <div class="card-title">${esc(bm.title)}</div>
-          <div class="card-url">${esc(domain || bm.url)}</div>
-        </div>
-        <div class="card-actions">
-          <button title="Open" data-act="open">🔗</button>
-          <button title="Copy" data-act="copy">📋</button>
-          <button title="Delete" data-act="delete">🗑</button>
-        </div>
-      </div>
-      <div class="card-meta">
-        <span class="card-folder-tag">${esc(bm._path || '')}</span>
-        ${bm.addDate ? '<span>' + dateStr(bm.addDate) + '</span>' : ''}
-      </div>`;
-
-    card.querySelector('.card-checkbox').addEventListener('change', e => {
-      e.stopPropagation();
-      if (e.target.checked) Store.selected.add(bm.id); else Store.selected.delete(bm.id);
-      card.classList.toggle('selected', e.target.checked);
-      updateBulkBar();
-    });
-    card.addEventListener('click', e => {
-      if (e.target.closest('.card-checkbox') || e.target.closest('.card-actions')) return;
-      window.open(bm.url, '_blank');
-    });
-    card.querySelectorAll('.card-actions button').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const act = btn.dataset.act;
-        if (act === 'open') window.open(bm.url, '_blank');
-        else if (act === 'copy') { navigator.clipboard.writeText(bm.url).then(()=>toast('URL copied','success')).catch(()=>toast('Copy failed','error')); }
-        else if (act === 'delete') { Store.removeNode(bm.id); renderTree(); renderContent(); toast('Deleted','info'); }
-      });
-    });
-    card.addEventListener('contextmenu', e => { e.preventDefault(); showBookmarkCtx(e, bm); });
-    card.addEventListener('dragstart', e => {
-      card.classList.add('dragging');
-      const ids = Store.selected.size > 0 && Store.selected.has(bm.id) ? [...Store.selected] : [bm.id];
-      e.dataTransfer.setData('text/plain', JSON.stringify(ids));
-      e.dataTransfer.effectAllowed = 'move';
-    });
-    card.addEventListener('dragend', () => card.classList.remove('dragging'));
-    grid.appendChild(card);
+  // Sort bookmarks
+  const s = Store.sortBy;
+  directBookmarks.sort((a, b) => {
+    if (s === 'title') return (a.title||'').localeCompare(b.title||'');
+    if (s === 'dateDesc') return (b.addDate||0) - (a.addDate||0);
+    if (s === 'dateAsc') return (a.addDate||0) - (b.addDate||0);
+    if (s === 'domain') return domainOf(a.url).localeCompare(domainOf(b.url));
+    return 0;
   });
 
   area.innerHTML = '';
-  area.appendChild(grid);
+
+  if (subFolders.length === 0 && directBookmarks.length === 0) {
+    area.innerHTML = '<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg><p>This folder is empty</p></div>';
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+
+  // ── Subfolder cards ──
+  if (subFolders.length > 0) {
+    if (directBookmarks.length > 0) {
+      const label = document.createElement('div');
+      label.className = 'content-section-label';
+      label.textContent = `Folders (${subFolders.length})`;
+      fragment.appendChild(label);
+    }
+
+    const folderGrid = document.createElement('div');
+    folderGrid.className = 'folder-grid';
+
+    subFolders.forEach(folder => {
+      const fc = document.createElement('div');
+      fc.className = 'folder-card';
+      const bmCount = countBookmarks(folder);
+      const subCount = (folder.children || []).filter(c => c.type === 'folder').length;
+      let meta = `${bmCount} bookmark${bmCount !== 1 ? 's' : ''}`;
+      if (subCount > 0) meta += `, ${subCount} folder${subCount !== 1 ? 's' : ''}`;
+
+      fc.innerHTML = `
+        <div class="folder-card-icon">📁</div>
+        <div class="folder-card-info">
+          <div class="folder-card-name">${esc(folder.name)}</div>
+          <div class="folder-card-count">${meta}</div>
+        </div>
+        <div class="folder-card-arrow">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+        </div>`;
+
+      fc.addEventListener('click', () => navigateToFolder(folder.id));
+
+      // Drop target for folder cards
+      fc.addEventListener('dragover', e => { e.preventDefault(); fc.style.borderColor = 'var(--ring)'; });
+      fc.addEventListener('dragleave', () => { fc.style.borderColor = ''; });
+      fc.addEventListener('drop', e => {
+        e.preventDefault(); fc.style.borderColor = '';
+        try {
+          const ids = JSON.parse(e.dataTransfer.getData('text/plain') || '[]');
+          if (ids.length) {
+            Store.moveNodes(ids, folder.id);
+            Store.selected.clear();
+            renderTree(); renderContent(); updateBulkBar();
+            toast(`Moved ${ids.length} item(s)`, 'success');
+          }
+        } catch {}
+      });
+
+      // Right-click
+      fc.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        showFolderCtx(e, folder);
+      });
+
+      folderGrid.appendChild(fc);
+    });
+    fragment.appendChild(folderGrid);
+  }
+
+  // ── Bookmark cards ──
+  if (directBookmarks.length > 0) {
+    if (subFolders.length > 0) {
+      const label = document.createElement('div');
+      label.className = 'content-section-label';
+      label.textContent = `Bookmarks (${directBookmarks.length})`;
+      fragment.appendChild(label);
+    }
+
+    const grid = document.createElement('div');
+    grid.className = Store.view === 'list' ? 'bookmark-grid bookmark-list' : 'bookmark-grid';
+    directBookmarks.forEach(bm => grid.appendChild(createBookmarkCard(bm, false)));
+    fragment.appendChild(grid);
+  }
+
+  area.appendChild(fragment);
   setupContentAreaDrop(area);
 }
 
