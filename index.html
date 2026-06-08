@@ -261,7 +261,32 @@ a { color: var(--accent-brand); text-decoration: none; }
 .bulk-bar .bulk-count { font-weight: 600; }
 
 /* ==================== BOOKMARK GRID ==================== */
-.content-area { flex: 1; overflow-y: auto; padding: 14px; }
+.content-area { flex: 1; overflow-y: auto; padding: 14px; position: relative; }
+.split-dropzone {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 120px;
+  background: hsl(240 3.7% 15.9% / 0.7);
+  border-left: 2px dashed var(--ring);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: width 0.2s ease, background 0.2s ease;
+  user-select: none;
+}
+.split-dropzone.dragover {
+  width: 180px;
+  background: hsl(240 3.7% 15.9% / 0.9);
+}
+.split-dropzone-inner {
+  writing-mode: vertical-rl;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+}
 
 /* Split Panels */
 .content-area.split-mode {
@@ -353,10 +378,14 @@ a { color: var(--accent-brand); text-decoration: none; }
 .bookmark-card:active {
   transform: translateY(0) scale(0.98);
 }
-.bookmark-card.selected { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
+.bookmark-card.selected, .folder-card.selected { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
 .bookmark-card .card-header { display: flex; align-items: flex-start; gap: 8px; }
 .bookmark-card .card-checkbox {
   flex-shrink: 0; width: 15px; height: 15px; cursor: pointer; margin-top: 2px;
+  accent-color: var(--primary);
+}
+.folder-card .card-checkbox {
+  flex-shrink: 0; width: 15px; height: 15px; cursor: pointer;
   accent-color: var(--primary);
 }
 .bookmark-card .card-favicon {
@@ -560,6 +589,9 @@ html[data-theme="light"] .ctx-item.danger { color: hsl(0 84.2% 60.2%); }
       Export
     </button>
     <button class="btn btn-ghost" id="dupeBtn">Dupes</button>
+    <button class="btn-icon" id="logsBtn" title="View action logs">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+    </button>
     <button class="btn-icon" id="themeToggle" title="Toggle theme">🌙</button>
   </div>
   <input type="file" id="fileInput" accept=".html,.htm" style="display:none">
@@ -621,6 +653,11 @@ html[data-theme="light"] .ctx-item.danger { color: hsl(0 84.2% 60.2%); }
         <p>Drag and drop your Chrome bookmark export file here, or click Import.</p>
         <button class="btn btn-primary" id="dropZoneImportBtn">Choose File</button>
       </div>
+      <div id="splitDropZone" class="split-dropzone" style="display:none;">
+        <div class="split-dropzone-inner">
+          <span>↕️ Drag here to split view</span>
+        </div>
+      </div>
     </div>
   </main>
 </div>
@@ -635,6 +672,7 @@ html[data-theme="light"] .ctx-item.danger { color: hsl(0 84.2% 60.2%); }
   <div class="ctx-item danger" data-action="delete">🗑 Delete</div>
 </div>
 <div class="ctx-menu" id="folderCtxMenu">
+  <div class="ctx-item" data-action="selectFolder">☑️ Select folder</div>
   <div class="ctx-item" data-action="openInSplit">↕️ Open in split panel</div>
   <div class="ctx-separator"></div>
   <div class="ctx-item" data-action="rename">✏️ Rename</div>
@@ -663,6 +701,21 @@ function toast(msg, type='info') {
   t.textContent = msg;
   $('#toastContainer').appendChild(t);
   setTimeout(() => { t.style.opacity='0'; t.style.transform='translateX(100%)'; setTimeout(()=>t.remove(),300); }, 3000);
+}
+
+function logAction(type, desc) {
+  const timestamp = new Date().toLocaleTimeString('en-US', { hour12: false });
+  const log = { type, desc, timestamp };
+  let logs = [];
+  try {
+    const raw = localStorage.getItem('bm_logs');
+    if (raw) logs = JSON.parse(raw);
+  } catch {}
+  logs.unshift(log);
+  if (logs.length > 100) logs = logs.slice(0, 100);
+  try {
+    localStorage.setItem('bm_logs', JSON.stringify(logs));
+  } catch {}
 }
 
 // ─── Tree State ───
@@ -718,7 +771,8 @@ const Store = {
       sortBy: 'title',
       view: 'grid',
       filterDomain: 'all',
-      displayedBookmarks: []
+      displayedBookmarks: [],
+      displayedFolders: []
     },
     {
       activeFolder: null,
@@ -727,7 +781,8 @@ const Store = {
       sortBy: 'title',
       view: 'grid',
       filterDomain: 'all',
-      displayedBookmarks: []
+      displayedBookmarks: [],
+      displayedFolders: []
     }
   ],
   activePanelIndex: 0,
@@ -811,6 +866,11 @@ const Store = {
   },
 
   removeNodes(ids) {
+    const names = ids.map(id => {
+      const item = this.findBookmark(id) || this.findFolder(id);
+      return item ? `"${item.title || item.name}"` : null;
+    }).filter(Boolean);
+
     const idSet = new Set(ids);
     const walk = node => {
       if (!node.children) return;
@@ -821,6 +881,10 @@ const Store = {
       walk(this.root);
       this._index();
       this.save();
+      if (names.length > 0) {
+        const details = names.length > 5 ? names.slice(0, 5).join(', ') + ' and others' : names.join(', ');
+        logAction('Delete', `Deleted ${names.length} item(s): ${details}.`);
+      }
     }
   },
 
@@ -851,6 +915,9 @@ const Store = {
     });
     target.children = target.children || [];
     target.children.push(...nodes);
+    if (nodes.length > 0) {
+      logAction('Move', `Moved ${nodes.length} item(s) to folder "${target.name}".`);
+    }
     this._index();
     this.save();
   },
@@ -1148,6 +1215,15 @@ function makeTreeRow({ id, name, count, hasChildren, expanded, isAll, depth }) {
       e.preventDefault(); e.stopPropagation();
       showFolderCtx(e, Store.findFolder(id));
     });
+
+    item.draggable = true;
+    item.addEventListener('dragstart', e => {
+      focusPanel(Store.activePanelIndex);
+      item.classList.add('dragging');
+      e.dataTransfer.setData('text/plain', JSON.stringify([id]));
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    item.addEventListener('dragend', () => item.classList.remove('dragging'));
   }
 
   // Drop target
@@ -1249,8 +1325,9 @@ function syncToolbarToActivePanel() {
 
   const allCb = $('#selectAllCb');
   if (allCb) {
-    const total = panel.displayedBookmarks.length;
-    const selected = panel.displayedBookmarks.filter(b => panel.selected.has(b.id)).length;
+    const total = panel.displayedBookmarks.length + (panel.displayedFolders || []).length;
+    const selected = panel.displayedBookmarks.filter(b => panel.selected.has(b.id)).length +
+                     (panel.displayedFolders || []).filter(f => panel.selected.has(f.id)).length;
     allCb.checked = total > 0 && selected === total;
   }
 
@@ -1513,6 +1590,34 @@ function renderPanel(index) {
     }
   }
 
+  // Set up header drop target for navigating the panel
+  const headerEl = panelEl.querySelector('.panel-header');
+  if (headerEl) {
+    headerEl.addEventListener('dragover', e => {
+      e.preventDefault();
+      headerEl.style.background = 'var(--accent)';
+    });
+    headerEl.addEventListener('dragleave', () => {
+      headerEl.style.background = '';
+    });
+    headerEl.addEventListener('drop', e => {
+      e.preventDefault();
+      headerEl.style.background = '';
+      try {
+        const ids = JSON.parse(e.dataTransfer.getData('text/plain') || '[]');
+        if (ids.length === 1) {
+          const folderId = ids[0];
+          const folder = Store.findFolder(folderId);
+          if (folder) {
+            focusPanel(index);
+            navigateToFolder(folderId);
+            toast(`Opened folder "${folder.name}" in Panel ${index + 1}`, 'success');
+          }
+        }
+      } catch {}
+    });
+  }
+
   // Render breadcrumbs
   renderPanelBreadcrumbs(index);
 
@@ -1523,6 +1628,7 @@ function renderPanel(index) {
   const searchResults = getFilteredBookmarksForPanel(index);
   if (searchResults !== null) {
     panel.displayedBookmarks = searchResults;
+    panel.displayedFolders = [];
     if (searchResults.length === 0) {
       bodyEl.innerHTML = '<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><p>No bookmarks match your search</p></div>';
       return;
@@ -1544,6 +1650,7 @@ function renderPanel(index) {
     displayed = displayed.filter(b => domainOf(b.url) === panel.filterDomain);
   }
   panel.displayedBookmarks = displayed;
+  panel.displayedFolders = subFolders;
 
   // Sort
   const s = panel.sortBy;
@@ -1576,13 +1683,14 @@ function renderPanel(index) {
 
     subFolders.forEach(folder => {
       const fc = document.createElement('div');
-      fc.className = 'folder-card';
+      fc.className = 'folder-card' + (panel.selected.has(folder.id) ? ' selected' : '');
       const bmCount = countBookmarks(folder);
       const subCount = (folder.children || []).filter(c => c.type === 'folder').length;
       let meta = `${bmCount} bookmark${bmCount !== 1 ? 's' : ''}`;
       if (subCount > 0) meta += `, ${subCount} folder${subCount !== 1 ? 's' : ''}`;
 
       fc.innerHTML = `
+        <input type="checkbox" class="card-checkbox" ${panel.selected.has(folder.id) ? 'checked' : ''} />
         <div class="folder-card-icon">📁</div>
         <div class="folder-card-info">
           <div class="folder-card-name">${esc(folder.name)}</div>
@@ -1596,12 +1704,48 @@ function renderPanel(index) {
       fc.addEventListener('dragstart', e => {
         focusPanel(index);
         fc.classList.add('dragging');
-        e.dataTransfer.setData('text/plain', JSON.stringify([folder.id]));
+        const ids = panel.selected.size > 0 && panel.selected.has(folder.id) ? [...panel.selected] : [folder.id];
+        e.dataTransfer.setData('text/plain', JSON.stringify(ids));
         e.dataTransfer.effectAllowed = 'move';
       });
       fc.addEventListener('dragend', () => fc.classList.remove('dragging'));
 
+      if (Store.clipboard && Store.clipboard.action === 'cut' && Store.clipboard.ids.includes(folder.id)) {
+        fc.style.opacity = '0.5';
+      }
+
+      const toggleSelect = (selected) => {
+        if (selected) panel.selected.add(folder.id); else panel.selected.delete(folder.id);
+        fc.classList.toggle('selected', selected);
+        const cb = fc.querySelector('.card-checkbox');
+        if (cb) cb.checked = selected;
+
+        if (index === Store.activePanelIndex) {
+          const allCb = $('#selectAllCb');
+          if (allCb) {
+            const total = panel.displayedBookmarks.length + (panel.displayedFolders || []).length;
+            const selCount = panel.displayedBookmarks.filter(b => panel.selected.has(b.id)).length +
+                             (panel.displayedFolders || []).filter(f => panel.selected.has(f.id)).length;
+            allCb.checked = total > 0 && selCount === total;
+          }
+        }
+        updateBulkBar();
+      };
+
+      fc.querySelector('.card-checkbox').addEventListener('change', e => {
+        e.stopPropagation();
+        focusPanel(index);
+        toggleSelect(e.target.checked);
+      });
+
       fc.addEventListener('click', (e) => {
+        if (e.target.closest('.card-checkbox')) return;
+        e.stopPropagation();
+        focusPanel(index);
+      });
+
+      fc.addEventListener('dblclick', (e) => {
+        if (e.target.closest('.card-checkbox')) return;
         e.stopPropagation();
         focusPanel(index);
         navigateToFolder(folder.id);
@@ -1721,7 +1865,19 @@ function updateBulkBar() {
 // ─── Context Menus ───
 let _ctxBm = null, _ctxFolder = null;
 function showBookmarkCtx(e, bm) { _ctxBm = bm; const m=$('#ctxMenu'); m.classList.add('open'); posMenu(m,e.clientX,e.clientY); }
-function showFolderCtx(e, folder) { _ctxFolder = folder; const m=$('#folderCtxMenu'); m.classList.add('open'); posMenu(m,e.clientX,e.clientY); }
+function showFolderCtx(e, folder) {
+  _ctxFolder = folder;
+  const m=$('#folderCtxMenu');
+  m.classList.add('open');
+  posMenu(m,e.clientX,e.clientY);
+  
+  const activePanel = Store.panels[Store.activePanelIndex];
+  const selectItem = m.querySelector('[data-action="selectFolder"]');
+  if (selectItem && activePanel) {
+    const isSel = activePanel.selected.has(folder.id);
+    selectItem.textContent = isSel ? '⬜ Deselect folder' : '☑️ Select folder';
+  }
+}
 function posMenu(m,x,y) { m.style.left=Math.min(x,innerWidth-190)+'px'; m.style.top=Math.min(y,innerHeight-190)+'px'; }
 function hideMenus() { $$('.ctx-menu').forEach(m=>m.classList.remove('open')); }
 document.addEventListener('click', hideMenus);
@@ -1741,7 +1897,16 @@ $('#ctxMenu').addEventListener('click', e => {
 
 $('#folderCtxMenu').addEventListener('click', e => {
   const a=e.target.closest('.ctx-item')?.dataset.action; if(!a||!_ctxFolder) return; hideMenus();
-  if(a==='openInSplit') {
+  if(a==='selectFolder') {
+    const activePanel = Store.panels[Store.activePanelIndex];
+    if (activePanel) {
+      const isSel = activePanel.selected.has(_ctxFolder.id);
+      if (isSel) activePanel.selected.delete(_ctxFolder.id);
+      else activePanel.selected.add(_ctxFolder.id);
+      renderContent();
+    }
+  }
+  else if(a==='openInSplit') {
     Store.isSplit = true;
     Store.panels[1].activeFolder = _ctxFolder.id;
     Store.activePanelIndex = 1;
@@ -1779,6 +1944,7 @@ function showNewFolderModal(parentId) {
     p.children.unshift({id:newId,type:'folder',name:n,children:[]});
     TreeState.expand(parentId); // auto-expand parent so new folder is visible
     Store._index(); Store.save(); renderTree(); closeModal(); toast('Folder created','success');
+    logAction('Create Folder', `Created new folder "${n}" inside "${p.name || 'root'}".`);
   };
   $('#mN').onkeydown = e => { if(e.key==='Enter') $('#mNOk').click(); };
 }
@@ -1789,7 +1955,9 @@ function showRenameModal(folder) {
     <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="mROk">Save</button></div>`);
   $('#mROk').onclick = () => {
     const n=$('#mR').value.trim(); if(!n) return;
+    const oldName = folder.name;
     folder.name=n; Store._index(); Store.save(); renderTree(); renderContent(); closeModal(); toast('Renamed','success');
+    logAction('Rename Folder', `Renamed folder "${oldName}" to "${n}".`);
   };
   $('#mR').onkeydown = e => { if(e.key==='Enter') $('#mROk').click(); };
 }
@@ -1799,8 +1967,10 @@ function showEditModal(bm) {
     <label>URL</label><input class="modal-input" id="mEU" value="${esc(bm.url)}"/>
     <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="mEOk">Save</button></div>`);
   $('#mEOk').onclick = () => {
+    const oldTitle = bm.title;
     bm.title=$('#mET').value.trim()||bm.title; bm.url=$('#mEU').value.trim()||bm.url;
     Store._index(); Store.save(); renderContent(); closeModal(); toast('Updated','success');
+    logAction('Edit Bookmark', `Updated bookmark "${oldTitle}" to title: "${bm.title}", URL: "${bm.url}".`);
   };
 }
 
@@ -1866,6 +2036,57 @@ function showDuplicatesModal() {
   });
 }
 
+function showLogsModal() {
+  let logs = [];
+  try {
+    const raw = localStorage.getItem('bm_logs');
+    if (raw) logs = JSON.parse(raw);
+  } catch {}
+  
+  let h = `
+    <div style="display:flex;align-items:center;justify-content:between;margin-bottom:14px;">
+      <h3 style="margin:0;">Activity Log</h3>
+      <button class="btn btn-ghost" id="clearLogsBtn" style="font-size:11px;padding:3px 8px;margin-left:auto;">🧹 Clear Logs</button>
+    </div>
+    <div class="folder-select-list" id="logsList" style="height:350px;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--bg-secondary);">
+  `;
+  
+  if (logs.length === 0) {
+    h += `<div style="text-align:center;padding:40px;color:var(--text-muted);font-size:12px;">No activity logged yet. Try importing or editing bookmarks!</div>`;
+  } else {
+    logs.forEach(log => {
+      let badgeColor = 'var(--text-muted)';
+      if (log.type === 'Import') badgeColor = 'var(--success)';
+      else if (log.type === 'Export') badgeColor = 'var(--accent-brand)';
+      else if (log.type.includes('Create') || log.type.includes('Copy')) badgeColor = 'var(--success)';
+      else if (log.type.includes('Delete') || log.type.includes('Remove')) badgeColor = 'var(--danger)';
+      else if (log.type.includes('Move')) badgeColor = 'var(--warning)';
+      else if (log.type.includes('Rename') || log.type.includes('Edit')) badgeColor = 'var(--ring)';
+      
+      h += `
+        <div style="display:flex;align-items:flex-start;gap:8px;padding:6px 8px;border-bottom:1px solid var(--border-color);font-size:12px;line-height:1.4;">
+          <span style="font-size:10px;color:var(--text-muted);white-space:nowrap;margin-top:2px;font-family:monospace;">[${log.timestamp}]</span>
+          <span style="font-size:10px;font-weight:600;text-transform:uppercase;color:${badgeColor};border:1px solid ${badgeColor};border-radius:4px;padding:0px 4px;white-space:nowrap;margin-top:1px;">${log.type}</span>
+          <span style="color:var(--text-primary);word-break:break-word;">${esc(log.desc)}</span>
+        </div>
+      `;
+    });
+  }
+  
+  h += `</div><div class="modal-actions"><button class="btn btn-primary" onclick="closeModal()">Close</button></div>`;
+  
+  openModal(h, true);
+  
+  const clearBtn = $('#clearLogsBtn');
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      localStorage.removeItem('bm_logs');
+      toast('Logs cleared', 'info');
+      showLogsModal();
+    };
+  }
+}
+
 // ─── File Import/Export ───
 function handleFileImport(file) {
   if(!file) return;
@@ -1881,6 +2102,7 @@ function handleFileImport(file) {
         p.selected.clear();
         p.searchQuery = '';
         p.filterDomain = 'all';
+        p.displayedFolders = [];
       });
       Store.activePanelIndex = 0;
       Store.isSplit = false;
@@ -1888,6 +2110,7 @@ function handleFileImport(file) {
       TreeState.initDefaults(Store.root);
       renderTree(); renderContent();
       toast(`Imported ${Store.flatBookmarks.length} bookmarks in ${Store.flatFolders.length} folders`,'success');
+      logAction('Import', `Imported ${Store.flatBookmarks.length} bookmark(s) and ${Store.flatFolders.length} folder(s) from "${file.name}".`);
     } catch(err) { toast('Error: '+err.message,'error'); }
   };
   reader.readAsText(file);
@@ -1918,6 +2141,7 @@ function initEvents() {
 
   $('#exportBtn').onclick = handleExport;
   $('#dupeBtn').onclick = showDuplicatesModal;
+  $('#logsBtn').onclick = showLogsModal;
 
   $('#themeToggle').onclick = () => {
     const html=document.documentElement;
@@ -1953,7 +2177,7 @@ function initEvents() {
       if (activePanel && activePanel.selected.size > 0) {
         Store.clipboard = { action: 'copy', ids: [...activePanel.selected] };
         toast(`Copied ${activePanel.selected.size} item(s)`, 'success');
-        $$('.bookmark-card').forEach(el => el.style.opacity = ''); // Reset visual dimming of previous cut
+        $$('.bookmark-card, .folder-card').forEach(el => el.style.opacity = ''); // Reset visual dimming of previous cut
       }
     }
     // Ctrl+X (Cut Selected Bookmarks/Folders)
@@ -1964,7 +2188,7 @@ function initEvents() {
         Store.clipboard = { action: 'cut', ids: [...activePanel.selected] };
         toast(`Cut ${activePanel.selected.size} item(s)`, 'info');
         const cutIds = new Set(activePanel.selected);
-        $$('.bookmark-card').forEach(el => {
+        $$('.bookmark-card, .folder-card').forEach(el => {
           if (cutIds.has(el.dataset.id)) el.style.opacity = '0.5';
           else el.style.opacity = '';
         });
@@ -2002,6 +2226,7 @@ function initEvents() {
             Store._index();
             Store.save();
             toast(`Pasted ${clonedNodes.length} item(s)`, 'success');
+            logAction('Copy (Paste)', `Cloned and pasted ${clonedNodes.length} item(s) into folder "${target.name}".`);
           }
         }
         Store.panels.forEach(p => p.selected.clear());
@@ -2043,7 +2268,13 @@ function initEvents() {
     const activePanel = Store.panels[Store.activePanelIndex];
     if (activePanel) {
       const bms = activePanel.displayedBookmarks;
-      if(e.target.checked) bms.forEach(b=>activePanel.selected.add(b.id)); else activePanel.selected.clear();
+      const flds = activePanel.displayedFolders || [];
+      if(e.target.checked) {
+        bms.forEach(b=>activePanel.selected.add(b.id));
+        flds.forEach(f=>activePanel.selected.add(f.id));
+      } else {
+        activePanel.selected.clear();
+      }
       renderContent(); updateBulkBar();
     }
   };
@@ -2083,6 +2314,59 @@ function initEvents() {
     TreeState.collapseAll();
     renderTree();
   };
+
+  // Global drag-and-drop handling for Split view dropzone overlay
+  document.body.addEventListener('dragstart', e => {
+    if (Store.root && !Store.isSplit) {
+      const splitZone = $('#splitDropZone');
+      if (splitZone) splitZone.style.display = 'flex';
+    }
+  });
+  document.body.addEventListener('dragend', () => {
+    const splitZone = $('#splitDropZone');
+    if (splitZone) splitZone.style.display = 'none';
+  });
+
+  const splitZone = $('#splitDropZone');
+  if (splitZone) {
+    splitZone.addEventListener('dragover', e => {
+      e.preventDefault();
+      splitZone.classList.add('dragover');
+    });
+    splitZone.addEventListener('dragleave', () => {
+      splitZone.classList.remove('dragover');
+    });
+    splitZone.addEventListener('drop', e => {
+      e.preventDefault();
+      splitZone.classList.remove('dragover');
+      splitZone.style.display = 'none';
+      try {
+        const ids = JSON.parse(e.dataTransfer.getData('text/plain') || '[]');
+        if (ids.length > 0) {
+          const id = ids[0];
+          const folder = Store.findFolder(id);
+          if (folder) {
+            Store.isSplit = true;
+            Store.panels[1].activeFolder = folder.id;
+            Store.activePanelIndex = 1;
+            TreeState.expand(folder.id);
+            renderTree(); renderContent(); syncToolbarToActivePanel();
+            toast(`Opened folder "${folder.name}" in split view`, 'success');
+          } else {
+            const parent = Store.findParent(id);
+            if (parent) {
+              Store.isSplit = true;
+              Store.panels[1].activeFolder = parent.id;
+              Store.activePanelIndex = 1;
+              TreeState.expand(parent.id);
+              renderTree(); renderContent(); syncToolbarToActivePanel();
+              toast(`Opened folder "${parent.name}" in split view`, 'success');
+            }
+          }
+        }
+      } catch {}
+    });
+  }
 }
 
 // ─── Init ───
